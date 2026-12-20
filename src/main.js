@@ -11,6 +11,7 @@ import {
   unlockAudio
 } from './core/audio.js';
 import { MicEngine } from './core/mic.js';
+import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
 
 const settings = loadSettings();
 
@@ -328,6 +329,9 @@ function renderSettingsDrawer() {
   return `
     <div class="settings-backdrop" id="settingsBackdrop">
       <div class="settings-sheet" id="settingsSheet">
+        <div class="sheet-grabber-zone" id="sheetGrabber">
+          <div class="sheet-grabber"></div>
+        </div>
         <div class="settings-header">
           <h2>VOID — Réglages</h2>
           <button class="s-btn-close" id="closeSettings">Fermer</button>
@@ -397,7 +401,6 @@ function renderCardReveal() {
   return `
     <div class="card-reveal" id="cardReveal">
       <div class="card-reveal-frame">${renderCardSVG(state.armedCard)}</div>
-      <div class="card-reveal-hint">Toucher pour fermer</div>
     </div>
   `;
 }
@@ -413,7 +416,7 @@ function render() {
 
   app.innerHTML = `
     <div class="phone-shell">
-      <div class="wallpaper ${blurred}"></div>
+      <div class="wallpaper ${blurred}" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
       <div class="arm-dot ${state.micStatus === 'listening' ? 'armed' : ''}" id="armDot"></div>
       ${content}
       ${renderCardReveal()}
@@ -527,11 +530,87 @@ function bindEvents() {
     render();
   });
 
-  // Passcode keypad
+  // Swipe-up 1:1 tracking on Lock Screen to open Passcode (Apple Fluid Interfaces)
+  const lockEl = document.querySelector('.lock-screen');
+  const wpEl = document.getElementById('wallpaperEl');
+  if (lockEl && !state.airdropVisible) {
+    let dragging = false;
+    let startY = 0;
+    let dy = 0;
+    const samples = [];
+    let cancelLockSpring = null;
+
+    const applyLockOffset = (val) => {
+      dy = val;
+      lockEl.style.transform = `translate3d(0, ${val}px, 0)`;
+      const progress = Math.min(1, Math.max(0, -val / 260));
+      lockEl.style.opacity = String(1 - progress * 0.45);
+      if (wpEl) {
+        wpEl.style.filter = `saturate(${0.58 - progress * 0.08}) brightness(${0.84 - progress * 0.22}) blur(${progress * 22}px)`;
+      }
+    };
+
+    lockEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || e.target.closest('#clockHoldArea')) return;
+      if (cancelLockSpring) cancelLockSpring();
+      dragging = true;
+      startY = e.clientY;
+      samples.length = 0;
+      samples.push({ y: e.clientY, t: performance.now() });
+    });
+
+    lockEl.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const raw = e.clientY - startY;
+      if (Math.abs(raw) < 10 && dy === 0) return; // 10px gesture hysteresis
+      const offset = raw > 0 ? rubberband(raw, 400, 0.28) : raw;
+      applyLockOffset(offset);
+      samples.push({ y: e.clientY, t: performance.now() });
+      while (samples.length > 5) samples.shift();
+    });
+
+    const endLockDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      let velocity = 0;
+      if (samples.length >= 2) {
+        const dt = (samples[samples.length - 1].t - samples[0].t) / 1000;
+        if (dt > 0.005) velocity = (samples[samples.length - 1].y - samples[0].y) / dt;
+      }
+      const projected = dy + projectMomentum(velocity, 0.992);
+      if (projected < -140) {
+        unlockAudio();
+        state.screen = 'passcode';
+        state.enteredDigits = '';
+        state.passcodeAttempts = 0;
+        render();
+      } else if (dy !== 0) {
+        cancelLockSpring = runSpring({
+          from: dy,
+          to: 0,
+          velocity,
+          damping: 0.88,
+          response: 0.34,
+          onUpdate: applyLockOffset,
+          onComplete: () => {
+            lockEl.style.transform = '';
+            lockEl.style.opacity = '';
+            if (wpEl) wpEl.style.filter = '';
+          }
+        });
+      }
+    };
+
+    lockEl.addEventListener('pointerup', endLockDrag);
+    lockEl.addEventListener('pointercancel', endLockDrag);
+  }
+
+  // Passcode keypad — instant response on pointerdown (Apple Design §1 & §13)
   document.querySelectorAll('.key-btn[data-digit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('pointerdown', () => {
       unlockAudio();
       playKeyClick();
+      btn.classList.add('pressed');
       const targetLen = Number(settings.passcodeLength) === 4 ? 4 : 6;
       if (state.enteredDigits.length >= targetLen) return;
       state.enteredDigits += btn.dataset.digit;
@@ -552,7 +631,7 @@ function bindEvents() {
             state.enteredDigits = '';
             state.cardRevealVisible = true;
             render();
-          }, 160);
+          }, 150);
         }
       }
     });
@@ -634,7 +713,17 @@ function bindEvents() {
     triggerNoteCorrection();
   });
 
-  // Settings drawer events
+  // Settings drawer 1:1 drag-to-dismiss + close
+  attachSheetDrag(
+    document.getElementById('sheetGrabber'),
+    document.getElementById('settingsSheet'),
+    {
+      onDismiss: () => {
+        state.settingsOpen = false;
+        render();
+      }
+    }
+  );
   document.getElementById('closeSettings')?.addEventListener('click', () => {
     state.settingsOpen = false;
     render();
