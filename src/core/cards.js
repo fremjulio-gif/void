@@ -40,19 +40,28 @@ export function getCardById(id) {
   return ALL_CARDS.find((c) => c.id === id) || ALL_CARDS[6];
 }
 
+export function cardWithArticle(card) {
+  const c = typeof card === 'string' ? getCardById(card) : card;
+  if (c.rankCode === 'A') return `l'${c.label}`;
+  if (c.rankCode === 'Q') return `la ${c.label}`;
+  return `le ${c.label}`;
+}
+
 function normalize(text) {
-  return text
+  return String(text || '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/œ/g, 'oe')
     .replace(/['’-]/g, ' ')
+    .replace(/[^\w\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
 
 const RANK_PATTERNS = [
   { code: '10', words: ['10', 'dix', 'dis'] },
-  { code: 'A', words: ['as', 'asse', 'ace', 'a'] },
+  { code: 'A', words: ['as', 'asse', 'ace'] },
   { code: 'K', words: ['roi', 'roie', 'roua', 'king'] },
   { code: 'Q', words: ['dame', 'dam', 'reine', 'queen'] },
   { code: 'J', words: ['valet', 'vale', 'ballait', 'valait', 'jack'] },
@@ -73,29 +82,69 @@ const SUIT_PATTERNS = [
   { code: 'C', words: ['trefle', 'trefles', 'tref', 'club'] }
 ];
 
+const RANK_LOOKUP = new Map();
+for (const r of RANK_PATTERNS) {
+  for (const w of r.words) RANK_LOOKUP.set(w, r.code);
+}
+
+const SUIT_LOOKUP = new Map();
+for (const s of SUIT_PATTERNS) {
+  for (const w of s.words) SUIT_LOOKUP.set(w, s.code);
+}
+
+const ALL_RANK_ALT = RANK_PATTERNS.flatMap((r) => r.words).join('|');
+const ALL_SUIT_ALT = SUIT_PATTERNS.flatMap((s) => s.words).join('|');
+const STRICT_CARD_RE = new RegExp(`\\b(${ALL_RANK_ALT})\\s+(?:de|d)\\s+(${ALL_SUIT_ALT})\\b`, 'g');
+
 export function parseCardFromSpeech(rawTranscript) {
   const text = normalize(rawTranscript);
   if (!text) return null;
 
-  let suitCode = null;
-  for (const s of SUIT_PATTERNS) {
-    if (s.words.some((w) => new RegExp(`\\b${w}\\b`).test(text))) {
-      suitCode = s.code;
-      break;
-    }
+  // 1. Prioritize exact "<rank> de|d <suit>" phrases (use the last match in stream)
+  let match;
+  let lastStrict = null;
+  STRICT_CARD_RE.lastIndex = 0;
+  while ((match = STRICT_CARD_RE.exec(text)) !== null) {
+    const rCode = RANK_LOOKUP.get(match[1]);
+    const sCode = SUIT_LOOKUP.get(match[2]);
+    if (rCode && sCode) lastStrict = `${rCode}${sCode}`;
   }
-  if (!suitCode) return null;
+  if (lastStrict) return getCardById(lastStrict);
 
-  let rankCode = null;
+  // 2. Loose fallback: distinct rank word (no bare "a") and suit word within 25 chars
+  let best = null;
   for (const r of RANK_PATTERNS) {
-    if (r.words.some((w) => new RegExp(`\\b${w}\\b`).test(text))) {
-      rankCode = r.code;
-      break;
+    for (const rw of r.words) {
+      const rRe = new RegExp(`\\b${rw}\\b`, 'g');
+      let rm;
+      while ((rm = rRe.exec(text)) !== null) {
+        const rStart = rm.index;
+        const rEnd = rm.index + rw.length;
+        for (const s of SUIT_PATTERNS) {
+          for (const sw of s.words) {
+            const sRe = new RegExp(`\\b${sw}\\b`, 'g');
+            let sm;
+            while ((sm = sRe.exec(text)) !== null) {
+              const sStart = sm.index;
+              const sEnd = sm.index + sw.length;
+              const gap =
+                sStart >= rEnd ? sStart - rEnd : rStart >= sEnd ? rStart - sEnd : 0;
+              if (gap <= 25) {
+                // Avoid matching "cette" far from a suit without "de"
+                if (rw === 'cette' && gap > 6) continue;
+                const pos = Math.max(rEnd, sEnd);
+                if (!best || pos > best.pos || (pos === best.pos && gap < best.gap)) {
+                  best = { id: `${r.code}${s.code}`, gap, pos };
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
-  if (!rankCode) return null;
 
-  return getCardById(`${rankCode}${suitCode}`);
+  return best ? getCardById(best.id) : null;
 }
 
 export function renderCardSVG(card) {

@@ -1,15 +1,46 @@
 import './styles/main.css';
-import { ALL_CARDS, getCardById, renderCardSVG } from './core/cards.js';
+import {
+  ALL_CARDS,
+  RANKS,
+  SUITS,
+  cardWithArticle,
+  getCardById,
+  renderCardSVG
+} from './core/cards.js';
 import {
   loadCustomHomeImage,
   loadSettings,
   saveCustomHomeImage,
   saveSettings
 } from './core/settings.js';
-import { playKeyClick, unlockAudio } from './core/audio.js';
+import {
+  playAirDropChime,
+  playCallEndTone,
+  playDeleteClick,
+  playKeyClick,
+  playShutterClick,
+  speakCardLine,
+  startRingtone,
+  stopPhoneLineAmbience,
+  stopRingtone,
+  unlockAudio
+} from './core/audio.js';
+import {
+  ICON_AIRDROP,
+  ICON_CAMERA,
+  ICON_DOC_FILE,
+  ICON_TORCH
+} from './core/icons.js';
 import { MicEngine } from './core/mic.js';
 import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
+import { formatCallTimer, renderCallView } from './views/call.js';
+import {
+  escapeHTML,
+  findLastCardMention,
+  renderNoteEditorView,
+  renderNotesListView
+} from './views/notes.js';
 
 function refreshLockClock() {
   drawLockClock(document.getElementById('liveClock'), formatClock());
@@ -18,16 +49,43 @@ function refreshLockClock() {
 const settings = loadSettings();
 
 const state = {
-  screen: 'lock', // 'lock' | 'passcode' | 'unlocked'
+  screen: settings.activeTrick === 'notes' ? 'notes' : 'lock', // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
   settingsOpen: false,
+  blackout: false,
   armedCard: getCardById(settings.armedCardId),
   customHomeImage: loadCustomHomeImage(),
-  micStatus: 'idle',
-  // passcode
+  micStatus: 'idle', // 'idle' | 'voice' | 'clap'
+  torchOn: false,
+  pickerSuit: getCardById(settings.armedCardId).suitCode,
+
+  // AirDrop (#8)
+  airdropVisible: false,
+
+  // Passcode (#9)
   enteredDigits: '',
   passcodeAttempts: 0,
   passcodeShake: false,
-  passcodeBusy: false
+  passcodeBusy: false,
+
+  // Call (#1)
+  callStatus: 'incoming', // 'incoming' | 'active'
+  callSeconds: 0,
+  speakerOn: false,
+  callMuted: false,
+  callTimerId: null,
+  callSpeaking: false,
+
+  // Notes (#2)
+  liveNoteText: settings.noteText,
+  noteEditing: false,
+  noteCorrecting: false,
+  noteCorrected: false,
+  noteTimers: [],
+
+  // Delayed triggers / backups
+  backupTimer: null,
+  callDelayTimer: null,
+  noteDelayTimer: null
 };
 
 const app = document.getElementById('app');
@@ -56,23 +114,83 @@ function formatFrDate() {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
+function getInitials(name) {
+  return (name || 'IN')
+    .trim()
+    .split(/\s+/)
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+}
+
+function clearPendingTimers() {
+  clearTimeout(state.backupTimer);
+  clearTimeout(state.callDelayTimer);
+  clearTimeout(state.noteDelayTimer);
+  state.noteTimers.forEach((id) => clearTimeout(id));
+  state.noteTimers = [];
+}
+
+function getMicModeForActiveTrick() {
+  if (settings.activeTrick === 'airdrop') return settings.airdropTriggerMode || 'voice-then-clap';
+  if (settings.activeTrick === 'call') return 'voice-only';
+  if (settings.activeTrick === 'notes') return 'voice-only';
+  return 'voice-only';
+}
+
+function micStatusLabel() {
+  if (state.micStatus === 'voice') return 'voix…';
+  if (state.micStatus === 'clap') return 'claquement…';
+  return 'inactif';
+}
+
 const mic = new MicEngine({
-  onStatusChange: (s) => {
-    state.micStatus = s;
+  getThreshold: () => Number(settings.clapThreshold) || 0.3,
+  onStatusChange: (stage) => {
+    state.micStatus = stage;
     updateArmDot();
+    const micBtn = document.getElementById('btnToggleMic');
+    const micLabel = document.getElementById('micStageLabel');
+    if (micBtn) {
+      micBtn.textContent = stage === 'idle' ? 'Activer micro' : `Couper (${micStatusLabel()})`;
+    }
+    if (micLabel) {
+      micLabel.textContent = micStatusLabel();
+    }
   },
   onCardDetected: (card) => {
     state.armedCard = card;
+    state.pickerSuit = card.suitCode;
     settings.armedCardId = card.id;
     saveSettings(settings);
     updateArmDot();
+
+    const armedText = document.getElementById('armedCardText');
+    if (armedText) armedText.textContent = `Armée : ${card.label}`;
+
+    if (settings.activeTrick === 'call' && (state.screen === 'lock' || state.blackout)) {
+      clearTimeout(state.callDelayTimer);
+      const delay = Math.max(0, Number(settings.callDelaySec) || 7) * 1000;
+      state.callDelayTimer = setTimeout(() => triggerCall(), delay);
+    } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
+      scheduleNoteCorrection();
+    }
+  },
+  onClapDetected: () => {
+    if (settings.activeTrick === 'airdrop' && (state.screen === 'lock' || state.blackout) && !state.airdropVisible) {
+      triggerAirDrop();
+    } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
+      triggerNoteCorrection();
+    }
   }
 });
 
 function updateArmDot() {
   const dot = document.getElementById('armDot');
   if (!dot) return;
-  dot.classList.toggle('armed', state.micStatus === 'listening');
+  dot.classList.toggle('visible', Boolean(settings.showArmDot) && state.micStatus !== 'idle');
+  dot.classList.toggle('clap', state.micStatus === 'clap');
 }
 
 function statusBarHTML() {
@@ -98,6 +216,33 @@ function homeIndicatorHTML() {
   return `<div class="home-indicator ${hide ? 'is-standalone' : ''}"></div>`;
 }
 
+function renderAirDropCard() {
+  if (!state.airdropVisible) return '';
+  const card = state.armedCard;
+  const sender = settings.senderName || 'Inconnu';
+  const thumb = settings.airdropThumbMode === 'doc' ? ICON_DOC_FILE : renderCardSVG(card);
+
+  return `
+    <div class="airdrop-card" id="airdropCard">
+      <div class="airdrop-top">
+        <div class="airdrop-icon-wrap">
+          ${ICON_AIRDROP}
+          <span class="airdrop-badge">${getInitials(sender)}</span>
+        </div>
+        <div class="airdrop-copy">
+          <div class="airdrop-title">AirDrop</div>
+          <div class="airdrop-sub">${escapeHTML(sender)} souhaite partager « ${escapeHTML(card.fileName)} »</div>
+        </div>
+        <div class="airdrop-thumb ${settings.airdropThumbMode === 'doc' ? 'is-doc' : ''}">${thumb}</div>
+      </div>
+      <div class="airdrop-actions">
+        <button class="airdrop-btn" id="airdropDecline" type="button">Refuser</button>
+        <button class="airdrop-btn" id="airdropAccept" type="button">Accepter</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderLockView() {
   return `
     <div class="lock-screen">
@@ -107,16 +252,14 @@ function renderLockView() {
         <canvas class="lock-clock-canvas" id="liveClock" aria-label="${formatClock()}"></canvas>
       </div>
 
+      ${renderAirDropCard()}
+
       <div class="lock-bottom">
-        <button class="glass-circle-btn" id="torchBtn" aria-label="Torche">
-          <svg width="20" height="24" viewBox="0 0 20 24" fill="currentColor">
-            <path d="M5 1h10v3.5L13 8v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8L5 4.5V1zm5 9a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
-          </svg>
+        <button class="glass-circle-btn ${state.torchOn ? 'torch-on' : ''}" id="torchBtn" type="button" aria-label="Torche">
+          ${ICON_TORCH}
         </button>
-        <button class="glass-circle-btn" id="cameraBtn" aria-label="Appareil photo">
-          <svg width="24" height="20" viewBox="0 0 24 20" fill="currentColor">
-            <path d="M8.5 2l1.4-1.5h4.2L15.5 2H20a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h4.5zm3.5 4a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/>
-          </svg>
+        <button class="glass-circle-btn" id="cameraBtn" type="button" aria-label="Appareil photo">
+          ${ICON_CAMERA}
         </button>
       </div>
       ${homeIndicatorHTML()}
@@ -151,7 +294,7 @@ function renderPasscodeView() {
             .map(([n, sub]) => {
               if (n === 'empty') return `<div class="key-empty"></div>`;
               return `
-                <button class="key-btn" data-digit="${n}">
+                <button class="key-btn" data-digit="${n}" type="button">
                   <span class="key-num">${n}</span>
                   <span class="key-sub">${sub}</span>
                 </button>
@@ -159,58 +302,8 @@ function renderPasscodeView() {
             })
             .join('')}
         </div>
-        <button class="pc-foot left" id="passcodeUrgence">Urgence</button>
-        <button class="pc-foot right" id="passcodeRightAction">${rightLabel}</button>
-      </div>
-      ${homeIndicatorHTML()}
-    </div>
-  `;
-}
-
-function renderHomeScreenFallback() {
-  const icons = [
-    { label: 'Calendrier', bg: '#ffffff', color: '#ff3b30', glyph: '20' },
-    { label: 'Photos', bg: 'linear-gradient(135deg,#ff9f0a,#ff375f,#5e5ce6)', color: '#fff', glyph: '✿' },
-    { label: 'Appareil', bg: '#2c2c2e', color: '#e5e5ea', glyph: '◉' },
-    { label: 'Météo', bg: 'linear-gradient(180deg,#1c7ed6,#4dabf7)', color: '#fff', glyph: '☁' },
-    { label: 'Horloge', bg: '#1c1c1e', color: '#fff', glyph: '◷' },
-    { label: 'Plans', bg: 'linear-gradient(135deg,#34c759,#0a84ff)', color: '#fff', glyph: '➤' },
-    { label: 'Notes', bg: 'linear-gradient(180deg,#ffd60a 28%,#ffffff 28%)', color: '#1c1c1e', glyph: '≡' },
-    { label: 'Rappels', bg: '#ffffff', color: '#0a84ff', glyph: '☰' },
-    { label: 'Réglages', bg: '#636366', color: '#fff', glyph: '⚙' },
-    { label: 'Wallet', bg: '#1c1c1e', color: '#ffd60a', glyph: '▭' },
-    { label: 'Musique', bg: 'linear-gradient(135deg,#fc3c44,#ff2d55)', color: '#fff', glyph: '♫' },
-    { label: 'App Store', bg: 'linear-gradient(180deg,#0a84ff,#0055d4)', color: '#fff', glyph: 'A' }
-  ];
-
-  const dock = [
-    { bg: '#30d158', color: '#fff', glyph: '✆' },
-    { bg: 'linear-gradient(180deg,#4dabf7,#0a84ff)', color: '#fff', glyph: '◎' },
-    { bg: '#30d158', color: '#fff', glyph: '💬' },
-    { bg: 'linear-gradient(135deg,#fc3c44,#ff2d55)', color: '#fff', glyph: '♫' }
-  ];
-
-  return `
-    <div class="home-screen">
-      <div class="home-relock-zone" id="homeRelockZone"></div>
-      <div class="app-grid">
-        ${icons
-          .map(
-            (i) => `
-          <div class="app-icon-item">
-            <div class="app-icon-tile" style="background:${i.bg};color:${i.color};font-weight:700;">${i.glyph}</div>
-            <div class="app-icon-label">${i.label}</div>
-          </div>`
-          )
-          .join('')}
-      </div>
-      <div class="home-dock">
-        ${dock
-          .map(
-            (d) =>
-              `<div class="app-icon-tile" style="background:${d.bg};color:${d.color};width:56px;height:56px;">${d.glyph}</div>`
-          )
-          .join('')}
+        <button class="pc-foot left" id="passcodeUrgence" type="button">Urgence</button>
+        <button class="pc-foot right" id="passcodeRightAction" type="button">${rightLabel}</button>
       </div>
       ${homeIndicatorHTML()}
     </div>
@@ -219,12 +312,7 @@ function renderHomeScreenFallback() {
 
 function renderUnlockedView() {
   if (settings.unlockMode === 'card') {
-    return `
-      <div class="card-reveal" id="cardReveal">
-        <div class="card-reveal-frame">${renderCardSVG(state.armedCard)}</div>
-        ${homeIndicatorHTML()}
-      </div>
-    `;
+    return renderCardRevealView();
   }
 
   const src = state.customHomeImage || './home.jpg';
@@ -235,11 +323,233 @@ function renderUnlockedView() {
   `;
 }
 
+function renderCardRevealView() {
+  return `
+    <div class="card-reveal" id="cardReveal">
+      <div class="card-reveal-frame">${renderCardSVG(state.armedCard)}</div>
+      ${homeIndicatorHTML()}
+    </div>
+  `;
+}
+
+function renderBlackoutOverlay() {
+  if (!state.blackout) return '';
+  return `
+    <div class="blackout-overlay" id="blackoutOverlay">
+      <div class="blackout-hold-zone" id="blackoutHoldZone"></div>
+    </div>
+  `;
+}
+
+function renderCardPickerHTML() {
+  const showPicker =
+    settings.activeTrick !== 'passcode' || settings.unlockMode === 'card';
+  if (!showPicker) return '';
+
+  const suitsHTML = SUITS.map(
+    (s) => `
+      <button
+        type="button"
+        class="cp-suit ${state.pickerSuit === s.code ? 'active' : ''} ${s.code === 'H' || s.code === 'D' ? 'red' : ''}"
+        data-suit="${s.code}"
+      >${s.symbol}</button>
+    `
+  ).join('');
+
+  const ranksHTML = RANKS.map((r) => {
+    const isSelected =
+      state.armedCard.suitCode === state.pickerSuit && state.armedCard.rankCode === r.code;
+    return `
+      <button
+        type="button"
+        class="cp-rank ${isSelected ? 'active' : ''}"
+        data-rank="${r.code}"
+      >${r.label}</button>
+    `;
+  }).join('');
+
+  return `
+    <div class="s-row">
+      <div class="cp-header">
+        <label>Carte armée (2 taps)</label>
+        <span class="cp-armed-label" id="armedCardText">Armée : ${state.armedCard.label}</span>
+      </div>
+      <div class="cp-suits">${suitsHTML}</div>
+      <div class="cp-ranks">${ranksHTML}</div>
+    </div>
+  `;
+}
+
+function renderTrickSpecificSettings() {
+  if (settings.activeTrick === 'passcode') {
+    return `
+      ${
+        settings.lastEnteredCode
+          ? `
+        <div class="s-row s-row-inline">
+          <label>Dernier code saisi (peek)</label>
+          <span class="s-badge-code">${escapeHTML(settings.lastEnteredCode)}</span>
+        </div>`
+          : ''
+      }
+      <div class="s-row">
+        <label>Après déverrouillage</label>
+        <select class="s-select" id="sUnlockMode">
+          <option value="homescreen" ${settings.unlockMode === 'homescreen' ? 'selected' : ''}>Écran d'accueil réaliste</option>
+          <option value="card" ${settings.unlockMode === 'card' ? 'selected' : ''}>Photo de carte plein écran</option>
+        </select>
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Longueur du code</label>
+        <select class="s-select s-w-sm" id="sPassLen">
+          <option value="6" ${Number(settings.passcodeLength) === 6 ? 'selected' : ''}>6 chiffres</option>
+          <option value="4" ${Number(settings.passcodeLength) === 4 ? 'selected' : ''}>4 chiffres</option>
+        </select>
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Déverrouiller à l'essai n°</label>
+        <select class="s-select s-w-sm" id="sAttempt">
+          <option value="1" ${Number(settings.unlockOnAttempt) === 1 ? 'selected' : ''}>1er essai</option>
+          <option value="2" ${Number(settings.unlockOnAttempt) === 2 ? 'selected' : ''}>2e essai</option>
+          <option value="3" ${Number(settings.unlockOnAttempt) === 3 ? 'selected' : ''}>3e essai</option>
+        </select>
+      </div>
+      ${
+        settings.unlockMode === 'homescreen'
+          ? `
+        <div class="s-row">
+          <label>Capture d'accueil perso (optionnel)</label>
+          <input class="s-input" type="file" accept="image/*" id="sHomeUpload" />
+          ${
+            state.customHomeImage
+              ? `<button class="s-action" type="button" id="btnClearHomeImg">Utiliser capture par défaut</button>`
+              : ''
+          }
+        </div>`
+          : ''
+      }
+    `;
+  }
+
+  if (settings.activeTrick === 'airdrop') {
+    return `
+      <div class="s-row">
+        <label>Expéditeur AirDrop</label>
+        <input class="s-input" id="sSenderName" value="${escapeHTML(settings.senderName)}" placeholder="Inconnu" />
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Déclenchement</label>
+        <select class="s-select s-w-md" id="sAirDropMode">
+          <option value="voice-then-clap" ${settings.airdropTriggerMode === 'voice-then-clap' ? 'selected' : ''}>Voix → Claquement</option>
+          <option value="clap-only" ${settings.airdropTriggerMode === 'clap-only' ? 'selected' : ''}>Claquement seul</option>
+        </select>
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Miniature à droite</label>
+        <select class="s-select s-w-md" id="sAirDropThumb">
+          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte studio</option>
+          <option value="doc" ${settings.airdropThumbMode === 'doc' ? 'selected' : ''}>Icône document PNG</option>
+        </select>
+      </div>
+      <div class="s-row">
+        <label>Sensibilité claquement (${Number(settings.clapThreshold).toFixed(2)})</label>
+        <input class="s-range" type="range" min="0.12" max="0.7" step="0.02" id="sClap" value="${settings.clapThreshold}" />
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Délai secours (appui long torche)</label>
+        <select class="s-select s-w-sm" id="sBackupDelay">
+          ${[1, 3, 5, 8, 12]
+            .map(
+              (s) => `<option value="${s}" ${Number(settings.backupDelaySec) === s ? 'selected' : ''}>${s} s</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Écran noir (veille OLED)</label>
+        <input type="checkbox" id="sBlackout" ${settings.blackoutStandby ? 'checked' : ''} />
+      </div>
+    `;
+  }
+
+  if (settings.activeTrick === 'call') {
+    return `
+      <div class="s-row">
+        <label>Nom affiché</label>
+        <input class="s-input" id="sCallerName" value="${escapeHTML(settings.callerName)}" placeholder="Numéro masqué" />
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Délai avant sonnerie</label>
+        <select class="s-select s-w-sm" id="sCallDelay">
+          ${[3, 5, 7, 10, 15, 25]
+            .map(
+              (s) => `<option value="${s}" ${Number(settings.callDelaySec) === s ? 'selected' : ''}>${s} s</option>`
+            )
+            .join('')}
+        </select>
+      </div>
+      <div class="s-row">
+        <label>Phrase vocale ({card} = carte armée)</label>
+        <textarea class="s-input s-textarea" id="sCallTemplate" rows="2">${escapeHTML(settings.callLineTemplate)}</textarea>
+      </div>
+      <div class="s-row s-row-inline">
+        <label>Écran noir (veille OLED)</label>
+        <input type="checkbox" id="sBlackout" ${settings.blackoutStandby ? 'checked' : ''} />
+      </div>
+    `;
+  }
+
+  return `
+    <div class="s-row">
+      <label>Texte initial de la note</label>
+      <textarea class="s-input s-textarea" id="sNoteText" rows="3">${escapeHTML(settings.noteText)}</textarea>
+    </div>
+    <div class="s-row s-row-inline">
+      <label>Style d'auto-correction</label>
+      <select class="s-select s-w-md" id="sNoteStyle">
+        <option value="retype" ${settings.noteStyle === 'retype' ? 'selected' : ''}>Réécriture (efface + tape)</option>
+        <option value="strike" ${settings.noteStyle === 'strike' ? 'selected' : ''}>Barré + remplacement</option>
+      </select>
+    </div>
+    <div class="s-row s-row-inline">
+      <label>Délai avant correction</label>
+      <select class="s-select s-w-sm" id="sNoteDelay">
+        ${[1, 2, 3, 5, 8]
+          .map(
+            (s) => `<option value="${s}" ${Number(settings.noteDelaySec) === s ? 'selected' : ''}>${s} s</option>`
+          )
+          .join('')}
+      </select>
+    </div>
+  `;
+}
+
 function renderSettingsDrawer() {
   if (!state.settingsOpen) return '';
-  const cardOptions = ALL_CARDS.map(
-    (c) => `<option value="${c.id}" ${c.id === state.armedCard.id ? 'selected' : ''}>${c.label}</option>`
-  ).join('');
+  const tricks = [
+    ['passcode', 'Code'],
+    ['airdrop', 'AirDrop'],
+    ['call', 'Appel'],
+    ['notes', 'Notes']
+  ];
+
+  const primaryLabel =
+    settings.activeTrick === 'passcode'
+      ? 'Ouvrir écran Code'
+      : settings.activeTrick === 'notes'
+        ? 'Ouvrir Notes'
+        : settings.blackoutStandby
+          ? 'Passer en veille'
+          : 'Mettre en place';
+
+  const secondaryTestLabel =
+    settings.activeTrick === 'airdrop'
+      ? 'Tester dans 3s'
+      : settings.activeTrick === 'call'
+        ? 'Sonner dans 3s'
+        : settings.activeTrick === 'notes'
+          ? 'Corriger dans 3s'
+          : 'Réinitialiser';
 
   return `
     <div class="settings-backdrop" id="settingsBackdrop">
@@ -248,94 +558,77 @@ function renderSettingsDrawer() {
           <div class="sheet-grabber"></div>
         </div>
         <div class="settings-header">
-          <h2>VOID — Tour du Code</h2>
-          <button class="s-btn-close" id="closeSettings">Fermer</button>
+          <h2>VOID</h2>
+          <button class="s-btn-close" id="closeSettings" type="button">Fermer</button>
         </div>
 
-        ${
-          settings.lastEnteredCode
-            ? `
-          <div class="s-row s-row-inline">
-            <label>Dernier code saisi (peek)</label>
-            <span class="s-badge-code">${settings.lastEnteredCode}</span>
-          </div>`
-            : ''
-        }
-
-        <div class="s-row">
-          <label>Après déverrouillage</label>
-          <select class="s-select" id="sUnlockMode">
-            <option value="homescreen" ${settings.unlockMode === 'homescreen' ? 'selected' : ''}>Écran d'accueil réaliste</option>
-            <option value="card" ${settings.unlockMode === 'card' ? 'selected' : ''}>Photo de carte plein écran</option>
-          </select>
+        <div class="s-segmented" role="tablist">
+          ${tricks
+            .map(
+              ([id, label]) => `
+            <button
+              type="button"
+              class="s-seg-btn ${settings.activeTrick === id ? 'active' : ''}"
+              data-trick="${id}"
+            >${label}</button>`
+            )
+            .join('')}
         </div>
 
+        ${renderCardPickerHTML()}
+        ${renderTrickSpecificSettings()}
+
+        <div class="s-row s-row-inline s-divider-top">
+          <label>Point témoin micro (<span id="micStageLabel">${micStatusLabel()}</span>)</label>
+          <input type="checkbox" id="sShowDot" ${settings.showArmDot ? 'checked' : ''} />
+        </div>
         <div class="s-row s-row-inline">
-          <label>Longueur du code</label>
-          <select class="s-select" style="width:130px" id="sPassLen">
-            <option value="6" ${Number(settings.passcodeLength) === 6 ? 'selected' : ''}>6 chiffres</option>
-            <option value="4" ${Number(settings.passcodeLength) === 4 ? 'selected' : ''}>4 chiffres</option>
-          </select>
-        </div>
-
-        <div class="s-row s-row-inline">
-          <label>Déverrouiller à l'essai n°</label>
-          <select class="s-select" style="width:130px" id="sAttempt">
-            <option value="1" ${Number(settings.unlockOnAttempt) === 1 ? 'selected' : ''}>1er essai</option>
-            <option value="2" ${Number(settings.unlockOnAttempt) === 2 ? 'selected' : ''}>2e essai</option>
-            <option value="3" ${Number(settings.unlockOnAttempt) === 3 ? 'selected' : ''}>3e essai</option>
-          </select>
-        </div>
-
-        ${
-          settings.unlockMode === 'card'
-            ? `
-          <div class="s-row">
-            <label>Carte armée (Micro : ${state.micStatus})</label>
-            <select class="s-select" id="sArmedCard">${cardOptions}</select>
-          </div>`
-            : `
-          <div class="s-row">
-            <label>Capture de ton vrai écran d'accueil (optionnel)</label>
-            <input class="s-input" type="file" accept="image/*" id="sHomeUpload" />
-            ${
-              state.customHomeImage
-                ? `<button class="s-action" id="btnClearHomeImg">Supprimer ma capture perso</button>`
-                : ''
-            }
-          </div>`
-        }
-
-        <div class="s-row s-row-inline">
-          <label>Afficher fausse barre statut en PWA</label>
+          <label>Fausse barre statut en PWA</label>
           <input type="checkbox" id="sForceBar" ${settings.forceCustomStatusBar ? 'checked' : ''} />
         </div>
 
         <div class="s-grid">
-          <button class="s-action primary" id="btnOpenPasscode">Ouvrir l'écran Code</button>
-          ${
-            settings.unlockMode === 'card'
-              ? `<button class="s-action" id="btnToggleMic">${state.micStatus === 'listening' ? 'Couper micro' : 'Activer micro'}</button>`
-              : `<button class="s-action" id="btnResetAttempts">Réinitialiser</button>`
-          }
+          <button class="s-action" type="button" id="btnToggleMic">
+            ${state.micStatus === 'idle' ? 'Activer micro' : `Couper (${micStatusLabel()})`}
+          </button>
+          <button class="s-action" type="button" id="btnSecondaryTest">${secondaryTestLabel}</button>
         </div>
+        <button class="s-action primary s-full" type="button" id="btnPrimarySetup">${primaryLabel}</button>
       </div>
     </div>
   `;
 }
 
 function render() {
-  const blurred = state.screen === 'passcode' ? 'blurred' : '';
+  const blurred = state.screen === 'passcode' || state.screen === 'call' ? 'blurred' : '';
   let content = '';
   if (state.screen === 'lock') content = renderLockView();
   else if (state.screen === 'passcode') content = renderPasscodeView();
   else if (state.screen === 'unlocked') content = renderUnlockedView();
+  else if (state.screen === 'cardReveal') content = renderCardRevealView();
+  else if (state.screen === 'call') {
+    content = renderCallView({ statusBarHTML, homeIndicatorHTML, settings, state });
+  } else if (state.screen === 'notes') {
+    content = renderNotesListView({
+      statusBarHTML,
+      homeIndicatorHTML,
+      liveNoteText: state.liveNoteText
+    });
+  } else if (state.screen === 'noteEditor') {
+    content = renderNoteEditorView({
+      statusBarHTML,
+      homeIndicatorHTML,
+      liveNoteText: state.liveNoteText,
+      isEditing: state.noteEditing
+    });
+  }
 
   app.innerHTML = `
     <div class="phone-shell">
       <div class="wallpaper ${blurred}" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
-      <div class="arm-dot ${state.micStatus === 'listening' ? 'armed' : ''}" id="armDot"></div>
+      <div class="arm-dot ${settings.showArmDot && state.micStatus !== 'idle' ? 'visible' : ''} ${state.micStatus === 'clap' ? 'clap' : ''}" id="armDot"></div>
       ${content}
+      ${renderBlackoutOverlay()}
       ${renderSettingsDrawer()}
     </div>
   `;
@@ -346,11 +639,136 @@ function render() {
 function openPasscodeScreen() {
   unlockAudio();
   state.screen = 'passcode';
+  state.blackout = false;
   state.enteredDigits = '';
   state.passcodeAttempts = 0;
   state.passcodeShake = false;
   state.passcodeBusy = false;
   render();
+}
+
+function triggerAirDrop() {
+  unlockAudio();
+  clearTimeout(state.backupTimer);
+  state.blackout = false;
+  state.screen = 'lock';
+  state.airdropVisible = true;
+  playAirDropChime();
+  render();
+}
+
+function triggerCall() {
+  unlockAudio();
+  clearTimeout(state.backupTimer);
+  clearTimeout(state.callDelayTimer);
+  clearInterval(state.callTimerId);
+  stopPhoneLineAmbience();
+  state.blackout = false;
+  state.airdropVisible = false;
+  state.screen = 'call';
+  state.callStatus = 'incoming';
+  state.callSeconds = 0;
+  state.speakerOn = false;
+  state.callMuted = false;
+  state.callSpeaking = false;
+  startRingtone();
+  render();
+}
+
+function triggerShutterReveal() {
+  playShutterClick();
+  const flash = document.createElement('div');
+  flash.className = 'shutter-flash';
+  document.body.appendChild(flash);
+  setTimeout(() => flash.remove(), 260);
+  state.screen = 'cardReveal';
+  render();
+  setTimeout(() => playCallEndTone(), 350);
+}
+
+function scheduleNoteCorrection() {
+  clearTimeout(state.noteDelayTimer);
+  const delay = Math.max(0, Number(settings.noteDelaySec) || 3) * 1000;
+  state.noteDelayTimer = setTimeout(() => triggerNoteCorrection(), delay);
+}
+
+function triggerNoteCorrection() {
+  if (state.noteCorrecting || state.noteCorrected) return;
+  const field = document.getElementById('noteEditorField');
+  if (!field) return;
+
+  const currentText = field.innerText || state.liveNoteText;
+  const mention = findLastCardMention(currentText);
+  const replacement = cardWithArticle(state.armedCard);
+
+  state.noteCorrecting = true;
+  field.blur();
+
+  if (settings.noteStyle === 'strike') {
+    playKeyClick();
+    if (mention) {
+      const before = escapeHTML(currentText.slice(0, mention.start));
+      const struck = escapeHTML(mention.text);
+      const after = escapeHTML(currentText.slice(mention.end));
+      field.innerHTML = `${before}<strike>${struck}</strike> <span class="note-autocorrect">${escapeHTML(replacement)}</span>${after}`;
+    } else {
+      field.innerHTML = `${escapeHTML(currentText)} <span class="note-autocorrect">${escapeHTML(replacement)}</span>`;
+    }
+    state.liveNoteText = field.innerText;
+    state.noteCorrecting = false;
+    state.noteCorrected = true;
+    return;
+  }
+
+  // 'retype' mode: backspace wrong card char-by-char, pause, retype new card
+  const targetStart = mention ? mention.start : currentText.length;
+  const targetEnd = mention ? mention.end : currentText.length;
+  const before = currentText.slice(0, targetStart);
+  const toDelete = mention ? mention.text : '';
+  const after = currentText.slice(targetEnd);
+
+  let delLen = toDelete.length;
+  let tick = 0;
+
+  const runType = () => {
+    let typeIdx = 0;
+    const typeStep = () => {
+      if (!document.getElementById('noteEditorField')) return;
+      typeIdx += 1;
+      const typed = replacement.slice(0, typeIdx);
+      field.innerHTML = `${escapeHTML(before)}<span class="note-typing">${escapeHTML(typed)}</span>${escapeHTML(after)}`;
+      if (typeIdx % 2 === 1) playKeyClick();
+      if (typeIdx < replacement.length) {
+        state.noteTimers.push(setTimeout(typeStep, 42));
+      } else {
+        state.liveNoteText = `${before}${replacement}${after}`;
+        state.noteCorrecting = false;
+        state.noteCorrected = true;
+        state.noteTimers.push(
+          setTimeout(() => {
+            const el = document.getElementById('noteEditorField');
+            if (el) el.textContent = state.liveNoteText;
+          }, 700)
+        );
+      }
+    };
+    typeStep();
+  };
+
+  const deleteStep = () => {
+    if (!document.getElementById('noteEditorField')) return;
+    if (delLen > 0) {
+      delLen -= 1;
+      tick += 1;
+      field.textContent = `${before}${toDelete.slice(0, delLen)}${after}`;
+      if (tick % 2 === 1) playDeleteClick();
+      state.noteTimers.push(setTimeout(deleteStep, 34));
+    } else {
+      state.noteTimers.push(setTimeout(runType, 120));
+    }
+  };
+
+  deleteStep();
 }
 
 function syncPasscodeDOM() {
@@ -411,22 +829,28 @@ function handleDigitPress(digit) {
   }
 }
 
-function bindHoldToOpenSettings(el) {
+function openSettings() {
+  clearPendingTimers();
+  state.settingsOpen = true;
+  render();
+}
+
+function bindHoldToOpenSettings(el, { onShortTap } = {}) {
   if (!el) return;
   let holdTimer = null;
+  let holdTriggered = false;
   let tapCount = 0;
   let tapReset = null;
-
-  const open = () => {
-    state.settingsOpen = true;
-    render();
-  };
 
   const startHold = (e) => {
     if (e.cancelable) e.preventDefault();
     unlockAudio();
+    holdTriggered = false;
     clearTimeout(holdTimer);
-    holdTimer = setTimeout(open, 550);
+    holdTimer = setTimeout(() => {
+      holdTriggered = true;
+      openSettings();
+    }, 550);
   };
   const endHold = () => clearTimeout(holdTimer);
 
@@ -437,30 +861,115 @@ function bindHoldToOpenSettings(el) {
   el.addEventListener('mouseup', endHold);
   el.addEventListener('mouseleave', endHold);
 
-  // Backup: triple-tap also opens settings reliably
   el.addEventListener('click', () => {
+    if (holdTriggered) {
+      holdTriggered = false;
+      return;
+    }
     tapCount += 1;
     clearTimeout(tapReset);
     if (tapCount >= 3) {
       tapCount = 0;
-      open();
-    } else {
-      tapReset = setTimeout(() => {
-        tapCount = 0;
-      }, 450);
+      openSettings();
+      return;
     }
+    tapReset = setTimeout(() => {
+      if (tapCount === 1) onShortTap?.();
+      tapCount = 0;
+    }, onShortTap ? 260 : 450);
   });
 }
 
 function bindEvents() {
-  // Secret long-press on Lock clock or Passcode "Urgence"
+  // Universal secret settings triggers
   bindHoldToOpenSettings(document.getElementById('clockHoldArea'));
   bindHoldToOpenSettings(document.getElementById('passcodeUrgence'));
+  bindHoldToOpenSettings(document.getElementById('notesMenu'));
+  bindHoldToOpenSettings(document.getElementById('blackoutHoldZone'));
+  bindHoldToOpenSettings(document.getElementById('noteMenuBtn'), {
+    onShortTap: () => scheduleNoteCorrection()
+  });
+
+  // Blackout overlay: double-tap wakes to lock screen
+  const blackoutEl = document.getElementById('blackoutOverlay');
+  if (blackoutEl) {
+    let lastTap = 0;
+    blackoutEl.addEventListener('click', (e) => {
+      if (e.target.closest('#blackoutHoldZone')) return;
+      const now = Date.now();
+      if (now - lastTap < 360) {
+        state.blackout = false;
+        state.screen = 'lock';
+        render();
+      }
+      lastTap = now;
+    });
+  }
+
+  // Torch button: normal tap toggles glow; 450ms hold arms silent backup timer (AirDrop / Call)
+  const torchBtn = document.getElementById('torchBtn');
+  if (torchBtn) {
+    let torchTimer = null;
+    let torchHeld = false;
+    const onTorchDown = (e) => {
+      if (e.cancelable) e.preventDefault();
+      unlockAudio();
+      torchHeld = false;
+      clearTimeout(torchTimer);
+      torchTimer = setTimeout(() => {
+        if (settings.activeTrick === 'airdrop') {
+          torchHeld = true;
+          clearTimeout(state.backupTimer);
+          const ms = Math.max(0, Number(settings.backupDelaySec) || 3) * 1000;
+          state.backupTimer = setTimeout(() => triggerAirDrop(), ms);
+        } else if (settings.activeTrick === 'call') {
+          torchHeld = true;
+          clearTimeout(state.callDelayTimer);
+          const ms = Math.max(0, Number(settings.callDelaySec) || 7) * 1000;
+          state.callDelayTimer = setTimeout(() => triggerCall(), ms);
+        }
+      }, 450);
+    };
+    const onTorchUp = () => {
+      clearTimeout(torchTimer);
+      if (!torchHeld) {
+        state.torchOn = !state.torchOn;
+        torchBtn.classList.toggle('torch-on', state.torchOn);
+      }
+    };
+    torchBtn.addEventListener('pointerdown', onTorchDown);
+    torchBtn.addEventListener('pointerup', onTorchUp);
+    torchBtn.addEventListener('pointercancel', () => clearTimeout(torchTimer));
+    torchBtn.addEventListener('pointerleave', () => clearTimeout(torchTimer));
+  }
+
+  // Camera button: subtle visual feedback; when Notes trick active, opens Notes quickly
+  document.getElementById('cameraBtn')?.addEventListener('click', () => {
+    unlockAudio();
+    if (settings.activeTrick === 'notes') {
+      state.screen = 'notes';
+      render();
+    }
+  });
+
+  // AirDrop buttons
+  document.getElementById('airdropDecline')?.addEventListener('click', () => {
+    state.airdropVisible = false;
+    render();
+    if (settings.activeTrick === 'airdrop') {
+      mic.start({ mode: 'clap-only' });
+    }
+  });
+  document.getElementById('airdropAccept')?.addEventListener('click', () => {
+    state.airdropVisible = false;
+    state.screen = 'cardReveal';
+    render();
+  });
 
   // Swipe-up 1:1 on Lock Screen → Passcode
   const lockEl = document.querySelector('.lock-screen');
   const wpEl = document.getElementById('wallpaperEl');
-  if (lockEl) {
+  if (lockEl && !state.airdropVisible) {
     let dragging = false;
     let startY = 0;
     let dy = 0;
@@ -478,7 +987,7 @@ function bindEvents() {
     };
 
     lockEl.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || e.target.closest('#clockHoldArea')) return;
+      if (e.target.closest('button') || e.target.closest('#clockHoldArea') || e.target.closest('#airdropCard')) return;
       if (cancelLockSpring) cancelLockSpring();
       dragging = true;
       startY = e.clientY;
@@ -528,7 +1037,7 @@ function bindEvents() {
     lockEl.addEventListener('pointercancel', endLockDrag);
   }
 
-  // Passcode keypad — instant bright flash + juicy 340ms iOS glass decay (no DOM rebuild!)
+  // Passcode keypad — zero-rebuild DOM updates + juicy 340ms iOS glass decay
   document.querySelectorAll('.key-btn[data-digit]').forEach((btn) => {
     const press = (e) => {
       e.preventDefault();
@@ -544,7 +1053,6 @@ function bindEvents() {
     btn.addEventListener('pointercancel', release);
   });
 
-  // Right footer button: "Effacer" if digits typed, "Annuler" if empty
   document.getElementById('passcodeRightAction')?.addEventListener('click', () => {
     if (state.passcodeBusy) return;
     if (state.enteredDigits.length > 0) {
@@ -557,16 +1065,41 @@ function bindEvents() {
     }
   });
 
-  // Discreet relock from unlocked screen
+  // Card reveal close
   document.getElementById('cardReveal')?.addEventListener('click', () => {
     state.screen = 'lock';
     render();
   });
 
+  // Home screen top-right corner: hold 550ms → Settings, double-tap → Lock
   const relockZone = document.getElementById('homeRelockZone');
   if (relockZone) {
+    let holdTimer = null;
+    let held = false;
     let lastTap = 0;
+
+    const down = (e) => {
+      if (e.cancelable) e.preventDefault();
+      held = false;
+      clearTimeout(holdTimer);
+      holdTimer = setTimeout(() => {
+        held = true;
+        openSettings();
+      }, 550);
+    };
+    const up = () => clearTimeout(holdTimer);
+
+    relockZone.addEventListener('touchstart', down, { passive: false });
+    relockZone.addEventListener('touchend', up);
+    relockZone.addEventListener('touchcancel', up);
+    relockZone.addEventListener('mousedown', down);
+    relockZone.addEventListener('mouseup', up);
+
     relockZone.addEventListener('click', () => {
+      if (held) {
+        held = false;
+        return;
+      }
       const now = Date.now();
       if (now - lastTap < 360) {
         state.screen = 'lock';
@@ -576,7 +1109,104 @@ function bindEvents() {
     });
   }
 
-  // Settings drawer
+  // Call (#1) handlers
+  const endCall = () => {
+    clearInterval(state.callTimerId);
+    stopRingtone();
+    stopPhoneLineAmbience();
+    state.callSpeaking = false;
+    state.screen = 'lock';
+    render();
+  };
+  document.getElementById('callDecline')?.addEventListener('click', endCall);
+  document.getElementById('callQuickMsg')?.addEventListener('click', endCall);
+  document.getElementById('callQuickRemind')?.addEventListener('click', endCall);
+  document.getElementById('callHangup')?.addEventListener('click', endCall);
+
+  document.getElementById('callAccept')?.addEventListener('click', () => {
+    stopRingtone();
+    state.callStatus = 'active';
+    state.callSeconds = 0;
+    state.speakerOn = false;
+    state.callMuted = false;
+    clearInterval(state.callTimerId);
+    state.callTimerId = setInterval(() => {
+      state.callSeconds += 1;
+      const timerEl = document.getElementById('callTimer');
+      if (timerEl) timerEl.textContent = formatCallTimer(state.callSeconds);
+    }, 1000);
+    render();
+  });
+
+  document.getElementById('callMuteBtn')?.addEventListener('click', () => {
+    state.callMuted = !state.callMuted;
+    document.getElementById('callMuteBtn')?.classList.toggle('active', state.callMuted);
+  });
+
+  document.getElementById('callSpeaker')?.addEventListener('click', () => {
+    state.speakerOn = !state.speakerOn;
+    document.getElementById('callSpeaker')?.classList.toggle('active', state.speakerOn);
+    if (state.speakerOn && !state.callSpeaking) {
+      state.callSpeaking = true;
+      setTimeout(() => {
+        if (state.screen !== 'call') return;
+        speakCardLine(state.armedCard, settings.callLineTemplate, () => {
+          state.callSpeaking = false;
+          clearInterval(state.callTimerId);
+          triggerShutterReveal();
+        });
+      }, 320);
+    }
+  });
+
+  // Notes (#2) handlers
+  document.getElementById('notesBack')?.addEventListener('click', () => {
+    state.screen = 'lock';
+    render();
+  });
+  document.getElementById('openMagicNote')?.addEventListener('click', () => {
+    state.screen = 'noteEditor';
+    state.noteEditing = false;
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    render();
+  });
+  document.getElementById('notesNew')?.addEventListener('click', () => {
+    state.screen = 'noteEditor';
+    state.noteEditing = true;
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    render();
+    document.getElementById('noteEditorField')?.focus();
+  });
+  document.getElementById('noteEditorBack')?.addEventListener('click', () => {
+    clearPendingTimers();
+    state.noteCorrecting = false;
+    state.noteEditing = false;
+    state.screen = 'notes';
+    render();
+  });
+
+  const editorField = document.getElementById('noteEditorField');
+  if (editorField) {
+    editorField.addEventListener('focus', () => {
+      state.noteEditing = true;
+      document.getElementById('noteDoneBtn')?.classList.remove('hidden');
+    });
+    editorField.addEventListener('blur', () => {
+      state.noteEditing = false;
+      document.getElementById('noteDoneBtn')?.classList.add('hidden');
+    });
+    editorField.addEventListener('input', () => {
+      state.liveNoteText = editorField.innerText;
+      state.noteCorrected = false;
+    });
+  }
+  document.getElementById('noteDoneBtn')?.addEventListener('click', () => {
+    editorField?.blur();
+  });
+
+  // Secret Settings Sheet
   attachSheetDrag(
     document.getElementById('sheetGrabber'),
     document.getElementById('settingsSheet'),
@@ -598,6 +1228,37 @@ function bindEvents() {
     }
   });
 
+  // Segmented trick picker
+  document.querySelectorAll('.s-seg-btn[data-trick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      settings.activeTrick = btn.dataset.trick;
+      saveSettings(settings);
+      render();
+    });
+  });
+
+  // Fast 2-tap card picker
+  document.querySelectorAll('.cp-suit[data-suit]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.pickerSuit = btn.dataset.suit;
+      const updated = getCardById(`${state.armedCard.rankCode}${state.pickerSuit}`);
+      state.armedCard = updated;
+      settings.armedCardId = updated.id;
+      saveSettings(settings);
+      render();
+    });
+  });
+  document.querySelectorAll('.cp-rank[data-rank]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const updated = getCardById(`${btn.dataset.rank}${state.pickerSuit}`);
+      state.armedCard = updated;
+      settings.armedCardId = updated.id;
+      saveSettings(settings);
+      render();
+    });
+  });
+
+  // Trick-specific controls
   document.getElementById('sUnlockMode')?.addEventListener('change', (e) => {
     settings.unlockMode = e.target.value;
     saveSettings(settings);
@@ -611,17 +1272,6 @@ function bindEvents() {
     settings.unlockOnAttempt = Number(e.target.value);
     saveSettings(settings);
   });
-  document.getElementById('sArmedCard')?.addEventListener('change', (e) => {
-    settings.armedCardId = e.target.value;
-    state.armedCard = getCardById(settings.armedCardId);
-    saveSettings(settings);
-  });
-  document.getElementById('sForceBar')?.addEventListener('change', (e) => {
-    settings.forceCustomStatusBar = e.target.checked;
-    saveSettings(settings);
-    render();
-  });
-
   document.getElementById('sHomeUpload')?.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -635,33 +1285,148 @@ function bindEvents() {
     };
     reader.readAsDataURL(file);
   });
-
   document.getElementById('btnClearHomeImg')?.addEventListener('click', () => {
     saveCustomHomeImage('');
     state.customHomeImage = '';
     render();
   });
 
-  document.getElementById('btnOpenPasscode')?.addEventListener('click', () => {
-    state.settingsOpen = false;
-    openPasscodeScreen();
-  });
-
-  document.getElementById('btnResetAttempts')?.addEventListener('click', () => {
-    state.passcodeAttempts = 0;
-    state.enteredDigits = '';
-    settings.lastEnteredCode = '';
+  document.getElementById('sSenderName')?.addEventListener('input', (e) => {
+    settings.senderName = e.target.value || 'Inconnu';
     saveSettings(settings);
-    state.settingsOpen = false;
-    state.screen = 'lock';
+  });
+  document.getElementById('sAirDropMode')?.addEventListener('change', (e) => {
+    settings.airdropTriggerMode = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('sAirDropThumb')?.addEventListener('change', (e) => {
+    settings.airdropThumbMode = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('sClap')?.addEventListener('input', (e) => {
+    settings.clapThreshold = Number(e.target.value);
+    saveSettings(settings);
+  });
+  document.getElementById('sBackupDelay')?.addEventListener('change', (e) => {
+    settings.backupDelaySec = Number(e.target.value);
+    saveSettings(settings);
+  });
+  document.getElementById('sBlackout')?.addEventListener('change', (e) => {
+    settings.blackoutStandby = e.target.checked;
+    saveSettings(settings);
     render();
   });
 
+  document.getElementById('sCallerName')?.addEventListener('input', (e) => {
+    settings.callerName = e.target.value || 'Numéro masqué';
+    saveSettings(settings);
+  });
+  document.getElementById('sCallDelay')?.addEventListener('change', (e) => {
+    settings.callDelaySec = Number(e.target.value);
+    saveSettings(settings);
+  });
+  document.getElementById('sCallTemplate')?.addEventListener('input', (e) => {
+    settings.callLineTemplate = e.target.value;
+    saveSettings(settings);
+  });
+
+  document.getElementById('sNoteText')?.addEventListener('input', (e) => {
+    settings.noteText = e.target.value;
+    state.liveNoteText = e.target.value;
+    state.noteCorrected = false;
+    saveSettings(settings);
+  });
+  document.getElementById('sNoteStyle')?.addEventListener('change', (e) => {
+    settings.noteStyle = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('sNoteDelay')?.addEventListener('change', (e) => {
+    settings.noteDelaySec = Number(e.target.value);
+    saveSettings(settings);
+  });
+
+  document.getElementById('sShowDot')?.addEventListener('change', (e) => {
+    settings.showArmDot = e.target.checked;
+    saveSettings(settings);
+    updateArmDot();
+  });
+  document.getElementById('sForceBar')?.addEventListener('change', (e) => {
+    settings.forceCustomStatusBar = e.target.checked;
+    saveSettings(settings);
+    render();
+  });
+
+  // Settings action buttons
   document.getElementById('btnToggleMic')?.addEventListener('click', async () => {
     unlockAudio();
-    if (state.micStatus === 'listening') mic.stop();
-    else await mic.start({ voice: true, clap: false });
+    if (state.micStatus !== 'idle') {
+      mic.stop();
+    } else {
+      await mic.start({ mode: getMicModeForActiveTrick() });
+    }
     render();
+  });
+
+  document.getElementById('btnSecondaryTest')?.addEventListener('click', () => {
+    unlockAudio();
+    if (settings.activeTrick === 'airdrop') {
+      state.settingsOpen = false;
+      state.screen = 'lock';
+      state.airdropVisible = false;
+      state.blackout = Boolean(settings.blackoutStandby);
+      clearTimeout(state.backupTimer);
+      state.backupTimer = setTimeout(() => triggerAirDrop(), 3000);
+      render();
+    } else if (settings.activeTrick === 'call') {
+      state.settingsOpen = false;
+      state.screen = 'lock';
+      state.blackout = Boolean(settings.blackoutStandby);
+      clearTimeout(state.callDelayTimer);
+      state.callDelayTimer = setTimeout(() => triggerCall(), 3000);
+      render();
+    } else if (settings.activeTrick === 'notes') {
+      state.settingsOpen = false;
+      state.screen = 'noteEditor';
+      state.noteCorrecting = false;
+      state.noteCorrected = false;
+      render();
+      clearTimeout(state.noteDelayTimer);
+      state.noteDelayTimer = setTimeout(() => triggerNoteCorrection(), 3000);
+    } else {
+      state.passcodeAttempts = 0;
+      state.enteredDigits = '';
+      settings.lastEnteredCode = '';
+      saveSettings(settings);
+      state.settingsOpen = false;
+      state.screen = 'lock';
+      render();
+    }
+  });
+
+  document.getElementById('btnPrimarySetup')?.addEventListener('click', async () => {
+    unlockAudio();
+    state.settingsOpen = false;
+    state.airdropVisible = false;
+
+    if (settings.activeTrick === 'passcode') {
+      openPasscodeScreen();
+    } else if (settings.activeTrick === 'notes') {
+      state.blackout = false;
+      state.screen = 'notes';
+      state.noteCorrecting = false;
+      state.noteCorrected = false;
+      render();
+    } else if (settings.activeTrick === 'airdrop') {
+      state.screen = 'lock';
+      state.blackout = Boolean(settings.blackoutStandby);
+      render();
+      await mic.start({ mode: getMicModeForActiveTrick() });
+    } else if (settings.activeTrick === 'call') {
+      state.screen = 'lock';
+      state.blackout = Boolean(settings.blackoutStandby);
+      render();
+      await mic.start({ mode: getMicModeForActiveTrick() });
+    }
   });
 }
 

@@ -1,16 +1,39 @@
-const STORAGE_KEY = 'void_magic_settings_v2';
+const STORAGE_KEY = 'void_magic_settings_v3';
 const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
-  armedCardId: '7H', // 7 de Cœur (for 'card' unlock mode)
+  activeTrick: 'passcode', // 'airdrop' | 'passcode' | 'call' | 'notes'
+  armedCardId: '7H',
+  showArmDot: false,
+  blackoutStandby: false,
+
+  // Tour #8 — AirDrop Fantôme
+  senderName: 'Inconnu',
+  airdropTriggerMode: 'voice-then-clap', // 'voice-then-clap' | 'clap-only'
+  airdropThumbMode: 'card', // 'card' | 'doc'
+  clapThreshold: 0.3,
+  backupDelaySec: 3,
+
+  // Tour #9 — Le Code de Verrouillage
   unlockMode: 'homescreen', // 'homescreen' | 'card'
-  passcodeLength: 6, // 6 or 4
+  passcodeLength: 6, // 6 | 4
   unlockOnAttempt: 2, // 1 | 2 | 3
-  voiceEnabled: false, // optional mic arming for 'card' mode
-  forceCustomStatusBar: false, // auto-hides in iOS standalone PWA
+  lastEnteredCode: '',
+
+  // Tour #1 — Appel iOS 26 + Obturateur
+  callerName: 'Numéro masqué',
+  callDelaySec: 7,
+  callLineTemplate: 'Ne cherche plus… ta carte, c’est {card}.',
+
+  // Tour #2 — La Note qui se Corrige
+  noteText: 'Prédiction pour ce soir : je parie sur le 3 de Trèfle.',
+  noteStyle: 'retype', // 'retype' | 'strike'
+  noteDelaySec: 3,
+
+  // Display
+  forceCustomStatusBar: false,
   carrier: 'Bouygues',
-  battery: 81,
-  lastEnteredCode: ''
+  battery: 81
 };
 
 export function loadSettings() {

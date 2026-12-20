@@ -1,3 +1,5 @@
+import { cardWithArticle } from './cards.js';
+
 let audioCtx = null;
 
 function getCtx() {
@@ -14,13 +16,16 @@ function getCtx() {
 
 export function unlockAudio() {
   getCtx();
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.getVoices();
+  }
 }
 
 export function playAirDropChime() {
   const ctx = getCtx();
   if (!ctx) return;
   const now = ctx.currentTime;
-  const notes = [880, 1174.66, 1567.98]; // bright clean triad chime
+  const notes = [880, 1174.66, 1567.98];
 
   notes.forEach((freq, i) => {
     const osc = ctx.createOscillator();
@@ -83,6 +88,23 @@ export function playKeyClick() {
   osc.stop(now + 0.035);
 }
 
+export function playDeleteClick() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(900, now);
+  osc.frequency.exponentialRampToValueAtTime(240, now + 0.024);
+  gain.gain.setValueAtTime(0.075, now);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.start(now);
+  osc.stop(now + 0.03);
+}
+
 let ringInterval = null;
 
 export function startRingtone() {
@@ -124,22 +146,168 @@ export function stopRingtone() {
   }
 }
 
-export function speakCardLine(cardLabel, onEnd) {
+let lineNodes = null;
+
+export function startPhoneLineAmbience() {
+  stopPhoneLineAmbience();
+  const ctx = getCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const bufferSize = ctx.sampleRate * 2;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+
+  const noise = ctx.createBufferSource();
+  noise.buffer = buffer;
+  noise.loop = true;
+
+  const highpass = ctx.createBiquadFilter();
+  highpass.type = 'highpass';
+  highpass.frequency.setValueAtTime(300, now);
+
+  const bandpass = ctx.createBiquadFilter();
+  bandpass.type = 'bandpass';
+  bandpass.frequency.setValueAtTime(1600, now);
+  bandpass.Q.setValueAtTime(0.9, now);
+
+  const lowpass = ctx.createBiquadFilter();
+  lowpass.type = 'lowpass';
+  lowpass.frequency.setValueAtTime(3400, now);
+
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.linearRampToValueAtTime(0.016, now + 0.08);
+
+  noise.connect(highpass);
+  highpass.connect(bandpass);
+  bandpass.connect(lowpass);
+  lowpass.connect(gain);
+  gain.connect(ctx.destination);
+  noise.start(now);
+
+  // Faint cellular pickup click
+  const clickOsc = ctx.createOscillator();
+  const clickGain = ctx.createGain();
+  clickOsc.type = 'sine';
+  clickOsc.frequency.setValueAtTime(740, now);
+  clickOsc.frequency.exponentialRampToValueAtTime(220, now + 0.018);
+  clickGain.gain.setValueAtTime(0.05, now);
+  clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+  clickOsc.connect(clickGain);
+  clickGain.connect(ctx.destination);
+  clickOsc.start(now);
+  clickOsc.stop(now + 0.025);
+
+  lineNodes = { noise, gain };
+}
+
+export function stopPhoneLineAmbience() {
+  if (!lineNodes) return;
+  try {
+    const ctx = getCtx();
+    if (ctx) {
+      lineNodes.gain.gain.cancelScheduledValues(ctx.currentTime);
+      lineNodes.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.02);
+    }
+    const n = lineNodes.noise;
+    setTimeout(() => {
+      try {
+        n.stop();
+      } catch {
+        // already stopped
+      }
+    }, 90);
+  } catch {
+    // ignore
+  }
+  lineNodes = null;
+}
+
+export function playCallEndTone() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const beepLen = 0.14;
+  const gap = 0.12;
+  for (let i = 0; i < 3; i++) {
+    const t = now + i * (beepLen + gap);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(425, t);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.11, t + 0.012);
+    gain.gain.setValueAtTime(0.11, t + beepLen - 0.015);
+    gain.gain.linearRampToValueAtTime(0.0001, t + beepLen);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + beepLen + 0.01);
+  }
+}
+
+function pickBestFrenchVoice(voices) {
+  const frVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith('fr'));
+  if (!frVoices.length) return null;
+  const preferredNames = ['Thomas', 'Amélie', 'Amelie', 'Audrey', 'Aurélie', 'Aurelie'];
+  for (const tier of ['premium', 'enhanced']) {
+    const hit = frVoices.find(
+      (v) =>
+        v.name.toLowerCase().includes(tier) &&
+        preferredNames.some((n) => v.name.includes(n))
+    );
+    if (hit) return hit;
+    const anyTier = frVoices.find((v) => v.name.toLowerCase().includes(tier));
+    if (anyTier) return anyTier;
+  }
+  const named = frVoices.find((v) => preferredNames.some((n) => v.name.includes(n)));
+  if (named) return named;
+  return frVoices.find((v) => v.lang.toLowerCase() === 'fr-fr') || frVoices[0];
+}
+
+export function speakCardLine(card, customTemplate, onEnd) {
+  const phraseCard = cardWithArticle(card);
+  const template =
+    customTemplate && String(customTemplate).trim()
+      ? String(customTemplate)
+      : 'Ne cherche plus… ta carte, c’est {card}.';
+  const text = template.replace(/\{card\}/gi, phraseCard);
+
+  let finished = false;
+  let safetyTimer = null;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    clearTimeout(safetyTimer);
+    stopPhoneLineAmbience();
+    onEnd?.();
+  };
+
+  startPhoneLineAmbience();
+  safetyTimer = setTimeout(finish, 4500);
+
   if (!('speechSynthesis' in window)) {
-    setTimeout(() => onEnd && onEnd(), 1400);
+    clearTimeout(safetyTimer);
+    safetyTimer = setTimeout(finish, 1800);
     return;
   }
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(
-    `Ne cherche plus... ta carte est le ${cardLabel}.`
-  );
-  utter.lang = 'fr-FR';
-  utter.rate = 0.94;
-  utter.pitch = 0.92;
-  const voices = window.speechSynthesis.getVoices();
-  const frVoice = voices.find((v) => v.lang.startsWith('fr'));
-  if (frVoice) utter.voice = frVoice;
-  utter.onend = () => onEnd && onEnd();
-  utter.onerror = () => onEnd && onEnd();
-  window.speechSynthesis.speak(utter);
+
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'fr-FR';
+    utter.rate = 0.94;
+    utter.pitch = 0.92;
+    const voice = pickBestFrenchVoice(window.speechSynthesis.getVoices());
+    if (voice) utter.voice = voice;
+    utter.onend = finish;
+    utter.onerror = finish;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    finish();
+  }
 }

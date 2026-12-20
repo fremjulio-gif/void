@@ -1,0 +1,112 @@
+// Monochrome Apple SF-Symbols-style inline SVGs (zero emojis in UI chrome)
+
+export const ICON_TORCH = `<svg width="21" height="26" viewBox="0 0 20 26" fill="currentColor" aria-hidden="true">
+  <path d="M4.5 1.5C4.5 0.95 4.95 0.5 5.5 0.5h9c.55 0 1 .45 1 1v2.2c0 .3-.13.58-.36.78L13 6.6v15.9a2.5 2.5 0 0 1-2.5 2.5h-1A2.5 2.5 0 0 1 7 22.5V6.6L4.86 4.48a1.1 1.1 0 0 1-.36-.78V1.5zm1.5 1v.95h8V2.5H6zm4 8.2a1.75 1.75 0 0 0-1.75 1.75v3.1a1.75 1.75 0 1 0 3.5 0v-3.1A1.75 1.75 0 0 0 10 10.7zm0 1.45a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5z"/>
+</svg>`;
+
+export const ICON_CAMERA = `<svg width="25" height="21" viewBox="0 0 26 22" fill="currentColor" aria-hidden="true">
+  <path d="M9.4 2.2c.35-.45.9-.7 1.48-.7h4.24c.58 0 1.13.25 1.48.7L18 4h3.5A3.5 3.5 0 0 1 25 7.5v10a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 1 17.5v-10A3.5 3.5 0 0 1 4.5 4H8l1.4-1.8zM13 8a4.7 4.7 0 1 0 0 9.4A4.7 4.7 0 0 0 13 8zm0 1.8a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8zm7.6-2.3a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z"/>
+</svg>`;
+
+export const ICON_AIRDROP = `<svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+  <circle cx="22" cy="22" r="17.5" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="84 26" transform="rotate(133 22 22)" stroke-linecap="round"/>
+  <circle cx="22" cy="22" r="12.2" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="58 19" transform="rotate(135 22 22)" stroke-linecap="round"/>
+  <circle cx="22" cy="22" r="7" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="32 12" transform="rotate(138 22 22)" stroke-linecap="round"/>
+  <circle cx="22" cy="22" r="2.6" fill="#0A84FF"/>
+</svg>`;
+
+export const ICON_DOC_FILE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 58" aria-hidden="true">
+  <path d="M4 0h28l14 14v40a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="#f8f9fa"/>
+  <path d="M32 0l14 14H36a4 4 0 0 1-4-4V0z" fill="#d1d5db"/>
+  <rect x="8" y="20" width="30" height="22" rx="4" fill="#e5e7eb"/>
+  <circle cx="16" cy="27" r="3" fill="#9ca3af"/>
+  <path d="M10 40l8-9 6 6 5-5 7 8H10z" fill="#9ca3af"/>
+  <text x="23" y="52" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="700" fill="#6b7280" text-anchor="middle" letter-spacing="0.06em">PNG</text>
+</svg>`;
+
+export const ICON_PHONE_UP = `<svg width="32" height="32" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+  <path d="M9.6 4.7c-.6-.7-1.6-.9-2.4-.5L4.7 5.5c-1.1.6-1.7 1.8-1.4 3 1.8 8.3 8.4 14.9 16.7 16.7 1.2.3 2.4-.3 3-1.4l1.3-2.5c.4-.8.2-1.8-.5-2.4l-3.4-2.8c-.7-.6-1.8-.6-2.5.1l-1.4 1.3a.9.9 0 0 1-1.1.1c-2.5-1.5-4.5-3.5-6-6a.9.9 0 0 1 .1-1.1l1.3-1.4c.7-.7.7-1.8.1-2.5L9.6 4.7z" transform="translate(1 1) rotate(13 15 15)"/>
+</svg>`;
+
+export const ICON_PHONE_DOWN = `<svg width="34" height="34" viewBox="0 0 34 34" fill="currentColor" aria-hidden="true">
+  <path d="M17 12.2c-4.2 0-8.1 1.1-11.2 3-.8.5-1.2 1.5-1 2.4l.7 2.6c.3 1.1 1.4 1.7 2.5 1.3l3.1-1.2c.8-.3 1.3-1.1 1.2-2l-.1-1.7c0-.4.3-.8.7-.9 2.7-.7 5.5-.7 8.2 0 .4.1.7.5.7.9l-.1 1.7c-.1.9.4 1.7 1.2 2l3.1 1.2c1.1.4 2.2-.2 2.5-1.3l.7-2.6c.2-.9-.2-1.9-1-2.4-3.1-1.9-7-3-11.2-3z"/>
+</svg>`;
+
+export const ICON_SPEAKER = `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M12.5 5.5L7.5 9.8H4.2a1 1 0 0 0-1 1v4.4a1 1 0 0 0 1 1h3.3l5 4.3a.7.7 0 0 0 1.2-.5V6a.7.7 0 0 0-1.2-.5z" fill="currentColor"/>
+  <path d="M17.2 9.4a5 5 0 0 1 0 7.2"/>
+  <path d="M20 6.8a8.8 8.8 0 0 1 0 12.4"/>
+</svg>`;
+
+export const ICON_MIC_MUTE = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M15 9.3V5a3 3 0 0 0-5.4-1.8"/>
+  <path d="M9 9v3a3 3 0 0 0 4.9 2.3"/>
+  <path d="M18 11a6 6 0 0 1-1 3.3"/>
+  <path d="M6 11a6 6 0 0 0 8.5 5.4"/>
+  <line x1="12" y1="17" x2="12" y2="21"/>
+  <line x1="9" y1="21" x2="15" y2="21"/>
+  <line x1="4" y1="4" x2="20" y2="20"/>
+</svg>`;
+
+export const ICON_KEYPAD = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <circle cx="6" cy="5.5" r="1.9"/><circle cx="12" cy="5.5" r="1.9"/><circle cx="18" cy="5.5" r="1.9"/>
+  <circle cx="6" cy="11.5" r="1.9"/><circle cx="12" cy="11.5" r="1.9"/><circle cx="18" cy="11.5" r="1.9"/>
+  <circle cx="6" cy="17.5" r="1.9"/><circle cx="12" cy="17.5" r="1.9"/><circle cx="18" cy="17.5" r="1.9"/>
+</svg>`;
+
+export const ICON_PLUS = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+</svg>`;
+
+export const ICON_VIDEO = `<svg width="26" height="24" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">
+  <rect x="2" y="6" width="14.5" height="12" rx="3"/>
+  <path d="M18.2 10.2l5.2-3a.9.9 0 0 1 1.4.8v8a.9.9 0 0 1-1.4.8l-5.2-3v-3.6z"/>
+</svg>`;
+
+export const ICON_CONTACTS = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9.2"/>
+  <circle cx="12" cy="9.5" r="3" fill="currentColor" stroke="none"/>
+  <path d="M6.8 18.2a6.4 6.4 0 0 1 10.4 0" fill="currentColor" stroke="none"/>
+</svg>`;
+
+export const ICON_MESSAGE = `<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <path d="M12 3.5c-5 0-9 3.4-9 7.6 0 2.3 1.2 4.3 3.2 5.7-.2 1.2-.8 2.4-1.5 3.1 1.8-.2 3.5-.8 4.8-1.6.8.2 1.6.3 2.5.3 5 0 9-3.4 9-7.5S17 3.5 12 3.5z"/>
+</svg>`;
+
+export const ICON_ALARM = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="13" r="7.5"/>
+  <polyline points="12 9 12 13 14.8 14.6"/>
+  <line x1="4.5" y1="4.8" x2="7.5" y2="2.6"/>
+  <line x1="19.5" y1="4.8" x2="16.5" y2="2.6"/>
+</svg>`;
+
+export const ICON_CHEVRON_LEFT = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polyline points="12.8 4.2 6.8 10 12.8 15.8"/>
+</svg>`;
+
+export const ICON_ELLIPSIS = `<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+  <circle cx="4.5" cy="10" r="1.75"/>
+  <circle cx="10" cy="10" r="1.75"/>
+  <circle cx="15.5" cy="10" r="1.75"/>
+</svg>`;
+
+export const ICON_SEARCH = `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <circle cx="8.8" cy="8.8" r="5.8"/>
+  <line x1="13.2" y1="13.2" x2="17.5" y2="17.5"/>
+</svg>`;
+
+export const ICON_MIC = `<svg width="16" height="18" viewBox="0 0 20 22" fill="currentColor" aria-hidden="true">
+  <rect x="6.5" y="1.5" width="7" height="11.5" rx="3.5"/>
+  <path d="M4 10.5a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="10" y1="16.5" x2="10" y2="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  <line x1="6.8" y1="20" x2="13.2" y2="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_COMPOSE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M11 4H6a2.5 2.5 0 0 0-2.5 2.5v11.5A2.5 2.5 0 0 0 6 20.5h11.5A2.5 2.5 0 0 0 20 18v-5"/>
+  <path d="M18.4 3.6a2.1 2.1 0 0 1 3 3L12.1 15.9 8.2 17l1.1-3.9L18.4 3.6z"/>
+</svg>`;
+
+export const ICON_LOCK = `<svg width="12" height="14" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
+  <path d="M7 1a3.5 3.5 0 0 0-3.5 3.5V7H3a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 3 15h8a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11 7h-.5V4.5A3.5 3.5 0 0 0 7 1zm2 6H5V4.5a2 2 0 1 1 4 0V7z"/>
+</svg>`;
