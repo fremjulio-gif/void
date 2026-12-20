@@ -1,18 +1,16 @@
-const STORAGE_KEY = 'void_magic_settings_v1';
+const STORAGE_KEY = 'void_magic_settings_v2';
+const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
-  activeTrick: 'airdrop', // 'airdrop' | 'passcode' | 'call' | 'notes'
-  armedCardId: '7H', // backup default: 7 de Cœur
+  armedCardId: '7H', // 7 de Cœur (for 'card' unlock mode)
+  unlockMode: 'homescreen', // 'homescreen' | 'card'
+  passcodeLength: 6, // 6 or 4
+  unlockOnAttempt: 2, // 1 | 2 | 3
+  voiceEnabled: false, // optional mic arming for 'card' mode
+  forceCustomStatusBar: false, // auto-hides in iOS standalone PWA
   carrier: 'Bouygues',
   battery: 81,
-  senderName: 'Inconnu',
-  passcodeLength: 6, // 6 or 4
-  passcodeFakeFailOnce: true,
-  clapThreshold: 0.32, // 0.12 - 0.7
-  callDelayMs: 6000,
-  voiceEnabled: true,
-  clapEnabled: true,
-  noteDraft: 'Prédiction de ce soir : je pense que tu vas choisir le 3 de Trèfle.'
+  lastEnteredCode: ''
 };
 
 export function loadSettings() {
@@ -30,5 +28,23 @@ export function saveSettings(settings) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
   } catch {
     // ignore quota errors
+  }
+}
+
+export function loadCustomHomeImage() {
+  try {
+    return localStorage.getItem(HOME_IMG_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveCustomHomeImage(dataUrl) {
+  try {
+    if (!dataUrl) localStorage.removeItem(HOME_IMG_KEY);
+    else localStorage.setItem(HOME_IMG_KEY, dataUrl);
+    return true;
+  } catch {
+    return false;
   }
 }

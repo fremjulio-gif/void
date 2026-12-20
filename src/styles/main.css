@@ -17,6 +17,7 @@
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
   user-select: none;
   -webkit-user-select: none;
   touch-action: manipulation;
@@ -27,8 +28,10 @@ body,
 #app {
   margin: 0;
   padding: 0;
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: 100%;
   overflow: hidden;
   background: #000;
   color: var(--text-main);
@@ -146,42 +149,36 @@ body,
 }
 
 .clock-block {
-  margin-top: 28px;
+  margin-top: calc(var(--safe-top) + 22px);
   text-align: center;
-  padding: 0 10px;
+  padding: 6px 10px 36px;
   cursor: pointer;
 }
 
 .lock-date {
-  font-size: 20.5px;
+  font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  color: rgba(255, 255, 255, 0.94);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
-  margin-bottom: -8px;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+  margin-bottom: 6px;
 }
 
 .lock-time {
-  font-size: 162px;
-  font-weight: 280;
-  line-height: 1;
-  letter-spacing: -0.055em;
-  font-stretch: condensed;
+  display: inline-block;
+  font-size: 132px;
+  font-weight: 500;
+  line-height: 0.92;
+  letter-spacing: -0.045em;
   font-variant-numeric: tabular-nums;
-  transform: scaleY(1.24);
+  transform: scaleX(0.74) scaleY(1.42);
   transform-origin: top center;
-  background: linear-gradient(
-    180deg,
-    rgba(245, 248, 252, 0.56) 0%,
-    rgba(195, 204, 214, 0.32) 48%,
-    rgba(160, 172, 184, 0.44) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-stroke: 1.25px rgba(255, 255, 255, 0.58);
-  filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.55));
+  color: rgba(162, 170, 178, 0.56);
+  -webkit-text-stroke: 0.85px rgba(255, 255, 255, 0.52);
+  text-shadow:
+    0 2px 14px rgba(0, 0, 0, 0.55),
+    0 0 1px rgba(255, 255, 255, 0.45);
 }
 
 .lock-bottom {
@@ -225,7 +222,7 @@ body,
 .home-indicator {
   position: absolute;
   left: 50%;
-  bottom: max(7px, calc(var(--safe-bottom) - 10px));
+  bottom: max(8px, calc(var(--safe-bottom) - 10px));
   transform: translateX(-50%);
   width: 134px;
   height: 5px;
@@ -233,6 +230,10 @@ body,
   background: rgba(255, 255, 255, 0.92);
   z-index: 30;
   pointer-events: none;
+}
+
+.home-indicator.is-standalone {
+  display: none;
 }
 
 .arm-dot {
@@ -465,48 +466,60 @@ body,
   border-radius: 50%;
   border: 1.5px solid #fff;
   background: transparent;
-  transition: background 90ms ease-out, transform 100ms ease-out;
+  transition: background 110ms ease-out, transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .p-dot.filled {
   background: #fff;
-  transform: scale(1.06);
+  transform: scale(1.12);
 }
 
 .keypad {
   display: grid;
-  grid-template-columns: repeat(3, 76px);
+  grid-template-columns: repeat(3, 78px);
   gap: 16px 24px;
 }
 
 .key-btn {
-  width: 76px;
-  height: 76px;
+  width: 78px;
+  height: 78px;
   border-radius: 50%;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   background: radial-gradient(
-    circle at 35% 25%,
-    rgba(255, 255, 255, 0.18),
-    rgba(255, 255, 255, 0.09) 75%
+    circle at 35% 22%,
+    rgba(255, 255, 255, 0.2),
+    rgba(255, 255, 255, 0.1) 75%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 6px 18px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 8px 20px rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
   color: #fff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 80ms ease-out, background 80ms ease-out;
+  /* Slow juicy iOS glass glow decay on release */
+  transition:
+    background 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 340ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-.key-btn:active,
-.key-btn.pressed {
-  transform: scale(0.94);
-  background: rgba(255, 255, 255, 0.36);
+.key-btn.lit {
+  /* Instant bright flash on touch-down */
+  transition:
+    background 20ms linear,
+    box-shadow 20ms linear,
+    transform 60ms ease-out;
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.68);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 0 26px rgba(255, 255, 255, 0.28);
 }
 
 .key-num {
@@ -919,6 +932,114 @@ body,
 .s-action.primary {
   background: var(--ios-blue);
   border-color: transparent;
+}
+
+/* Home Screen Unlock View (fly-in iOS animation) */
+.home-screen {
+  position: relative;
+  z-index: 50;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: calc(var(--safe-top) + 42px) 22px calc(var(--safe-bottom) + 14px);
+  animation: unlockFlyIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-screen.custom-img {
+  padding: 0;
+  background-color: #000;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+@keyframes unlockFlyIn {
+  from {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px 16px;
+  justify-items: center;
+}
+
+.app-icon-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 62px;
+}
+
+.app-icon-tile {
+  width: 58px;
+  height: 58px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 6px 16px rgba(0, 0, 0, 0.35);
+}
+
+.app-icon-label {
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+  white-space: nowrap;
+}
+
+.home-dock {
+  margin-top: auto;
+  padding: 13px 16px;
+  border-radius: 30px;
+  background: rgba(30, 32, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(28px) saturate(170%);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 12px;
+}
+
+.home-relock-zone {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 84px;
+  height: 84px;
+  z-index: 60;
+}
+
+/* Status bar auto-hidden in iOS standalone PWA */
+.status-bar.is-standalone {
+  display: none;
+}
+
+.s-badge-code {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(48, 209, 88, 0.16);
+  border: 1px solid rgba(48, 209, 88, 0.35);
+  color: #30d158;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
 }
 
 /* Reduced Motion, Transparency & High Contrast (Apple Design §14) */
