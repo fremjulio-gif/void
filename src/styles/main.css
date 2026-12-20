@@ -57,14 +57,16 @@ body,
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
-  filter: saturate(0.58) brightness(0.84) contrast(1.06);
+  /* Matches the blue-grey starfield tone of verouillée.PNG */
+  filter: saturate(0.42) brightness(0.78) contrast(1.08) hue-rotate(12deg);
   transform: scale(1.01);
   transition: filter 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Passcode screen: same sharp wallpaper, slightly dimmed (code_screen reference) */
 .wallpaper.blurred {
-  filter: saturate(0.5) brightness(0.62) blur(22px);
-  transform: scale(1.09);
+  filter: saturate(0.42) brightness(0.66) contrast(1.08) hue-rotate(12deg);
+  transform: scale(1.01);
 }
 
 /* Status Bar (iPhone 13 mini proportions) */
@@ -182,8 +184,11 @@ body,
 }
 
 .lock-bottom {
-  margin-top: auto;
-  padding: 0 38px calc(var(--safe-bottom) + 18px);
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 52px;
+  padding: 0 48px;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -191,8 +196,8 @@ body,
 
 /* Liquid Glass circular controls with specular rim */
 .glass-circle-btn {
-  width: 50px;
-  height: 50px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.22);
   background: radial-gradient(
@@ -423,11 +428,13 @@ body,
   position: relative;
   z-index: 30;
   height: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: 84px;
   animation: fadeIn 0.22s ease-out;
+  transition: opacity 170ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.passcode-screen.pc-out {
+  opacity: 0;
+  transform: scale(0.94);
 }
 
 @keyframes fadeIn {
@@ -435,18 +442,62 @@ body,
   to { opacity: 1; }
 }
 
+/* Positions measured on code_screen reference (iPhone 13 mini, 375×812pt) */
+.pc-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 375px;
+  height: 812px;
+  transform: translateX(-50%);
+}
+
 .passcode-title {
-  font-size: 21px;
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  margin-bottom: 18px;
+  position: absolute;
+  top: 151px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 
 .passcode-dots {
+  position: absolute;
+  top: 196px;
+  left: 0;
+  right: 0;
   display: flex;
-  gap: 18px;
-  margin-bottom: 50px;
+  justify-content: center;
+  gap: 24px;
 }
+
+.pc-stage .keypad {
+  position: absolute;
+  top: 262px;
+  left: 0;
+  right: 0;
+  justify-content: center;
+}
+
+.pc-foot {
+  position: absolute;
+  top: 739px;
+  width: 120px;
+  height: 26px;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 400;
+  text-align: center;
+  cursor: pointer;
+  transition: opacity 120ms ease-out;
+}
+.pc-foot:active { opacity: 0.45; }
+.pc-foot.left { left: 24px; }
+.pc-foot.right { left: 230px; }
 
 .passcode-dots.shake {
   animation: shake 0.36s cubic-bezier(0.36, 0.07, 0.19, 0.97);
@@ -1040,6 +1091,63 @@ body,
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.12em;
+}
+
+/* Lock screen layout measured on verouillée.PNG (375×812pt) */
+.lock-screen .clock-block {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 370px;
+  margin: 0;
+  padding: 0;
+}
+
+.lock-screen .lock-date {
+  position: absolute;
+  top: 91px;
+  left: 0;
+  right: 0;
+  margin: 0;
+  font-size: 21.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: center;
+}
+
+.lock-clock-canvas {
+  position: absolute;
+  top: 126px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: block;
+  pointer-events: none;
+}
+
+/* Home screen = real screenshot, iOS unlock zoom-in */
+.home-screen.custom-img {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  background-size: 100% 100%;
+  animation: homeZoomIn 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+
+@keyframes homeZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(1.16);
+    filter: blur(8px);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
 }
 
 /* Reduced Motion, Transparency & High Contrast (Apple Design §14) */

@@ -9,6 +9,11 @@ import {
 import { playKeyClick, unlockAudio } from './core/audio.js';
 import { MicEngine } from './core/mic.js';
 import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
+import { drawLockClock } from './core/lockclock.js';
+
+function refreshLockClock() {
+  drawLockClock(document.getElementById('liveClock'), formatClock());
+}
 
 const settings = loadSettings();
 
@@ -99,7 +104,7 @@ function renderLockView() {
       ${statusBarHTML()}
       <div class="clock-block" id="clockHoldArea">
         <div class="lock-date">${formatFrDate()}</div>
-        <div class="lock-time" id="liveClock">${formatClock()}</div>
+        <canvas class="lock-clock-canvas" id="liveClock" aria-label="${formatClock()}"></canvas>
       </div>
 
       <div class="lock-bottom">
@@ -138,7 +143,7 @@ function renderPasscodeView() {
   return `
     <div class="passcode-screen">
       ${statusBarHTML()}
-      <div style="margin-top: calc(var(--safe-top) + 46px); display:flex; flex-direction:column; align-items:center; width:100%; flex:1;">
+      <div class="pc-stage">
         <div class="passcode-title">Saisissez le code</div>
         <div class="passcode-dots ${state.passcodeShake ? 'shake' : ''}" id="passcodeDots">${dots}</div>
         <div class="keypad">
@@ -154,10 +159,8 @@ function renderPasscodeView() {
             })
             .join('')}
         </div>
-        <div class="passcode-footer">
-          <button id="passcodeUrgence">Urgence</button>
-          <button id="passcodeRightAction">${rightLabel}</button>
-        </div>
+        <button class="pc-foot left" id="passcodeUrgence">Urgence</button>
+        <button class="pc-foot right" id="passcodeRightAction">${rightLabel}</button>
       </div>
       ${homeIndicatorHTML()}
     </div>
@@ -224,16 +227,12 @@ function renderUnlockedView() {
     `;
   }
 
-  if (state.customHomeImage) {
-    return `
-      <div class="home-screen custom-img" style="background-image: url('${state.customHomeImage}')">
-        <div class="home-relock-zone" id="homeRelockZone"></div>
-        ${homeIndicatorHTML()}
-      </div>
-    `;
-  }
-
-  return renderHomeScreenFallback();
+  const src = state.customHomeImage || './home.jpg';
+  return `
+    <div class="home-screen custom-img" style="background-image: url('${src}')">
+      <div class="home-relock-zone" id="homeRelockZone"></div>
+    </div>
+  `;
 }
 
 function renderSettingsDrawer() {
@@ -341,6 +340,7 @@ function render() {
     </div>
   `;
   bindEvents();
+  refreshLockClock();
 }
 
 function openPasscodeScreen() {
@@ -399,11 +399,14 @@ function handleDigitPress(digit) {
       }, 90);
     } else {
       setTimeout(() => {
-        state.enteredDigits = '';
-        state.passcodeBusy = false;
-        state.screen = 'unlocked';
-        render();
-      }, 150);
+        document.querySelector('.passcode-screen')?.classList.add('pc-out');
+        setTimeout(() => {
+          state.enteredDigits = '';
+          state.passcodeBusy = false;
+          state.screen = 'unlocked';
+          render();
+        }, 170);
+      }, 110);
     }
   }
 }
@@ -470,7 +473,7 @@ function bindEvents() {
       const progress = Math.min(1, Math.max(0, -val / 240));
       lockEl.style.opacity = String(1 - progress * 0.45);
       if (wpEl) {
-        wpEl.style.filter = `saturate(${0.58 - progress * 0.08}) brightness(${0.84 - progress * 0.22}) blur(${progress * 22}px)`;
+        wpEl.style.filter = `saturate(0.42) brightness(${0.78 - progress * 0.12}) contrast(1.08) hue-rotate(12deg)`;
       }
     };
 
@@ -662,10 +665,9 @@ function bindEvents() {
   });
 }
 
-setInterval(() => {
-  const el = document.getElementById('liveClock');
-  if (el) el.textContent = formatClock();
-}, 15000);
+setInterval(refreshLockClock, 10000);
+window.addEventListener('resize', refreshLockClock);
+document.fonts?.ready?.then(refreshLockClock);
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
