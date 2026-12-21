@@ -91,6 +91,7 @@ const state = {
   // Call (#1)
   callStatus: 'incoming', // 'incoming' | 'active'
   callSeconds: 0,
+  callStartedAt: 0,
   speakerOn: false,
   callMuted: false,
   callTimerId: null,
@@ -149,6 +150,8 @@ function clearPendingTimers() {
   clearTimeout(state.backupTimer);
   clearTimeout(state.callDelayTimer);
   clearTimeout(state.noteDelayTimer);
+  clearInterval(state.callTimerId);
+  state.callTimerId = null;
   state.noteTimers.forEach((id) => clearTimeout(id));
   state.noteTimers = [];
 }
@@ -763,6 +766,30 @@ function triggerNoteCorrection() {
   }
 
   // 'retype' mode: backspace wrong card char-by-char, pause, retype new card
+  // Preserves focus and caret position cleanly if editor is focused
+  const restoreCaret = (el, charPos) => {
+    try {
+      const sel = window.getSelection();
+      if (!sel) return;
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      let remaining = charPos;
+      let node;
+      while ((node = walker.nextNode())) {
+        if (remaining <= node.length) {
+          const range = document.createRange();
+          range.setStart(node, Math.max(0, remaining));
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          return;
+        }
+        remaining -= node.length;
+      }
+    } catch {
+      // ignore caret errors
+    }
+  };
+
   const targetStart = mention ? mention.start : currentText.length;
   const targetEnd = mention ? mention.end : currentText.length;
   const before = currentText.slice(0, targetStart);
@@ -779,6 +806,7 @@ function triggerNoteCorrection() {
       typeIdx += 1;
       const typed = replacement.slice(0, typeIdx);
       field.innerHTML = `${escapeHTML(before)}<span class="note-typing">${escapeHTML(typed)}</span>${escapeHTML(after)}`;
+      if (state.noteEditing) restoreCaret(field, before.length + typeIdx);
       if (typeIdx % 2 === 1) playKeyClick();
       if (typeIdx < replacement.length) {
         state.noteTimers.push(setTimeout(typeStep, 42));
@@ -789,7 +817,10 @@ function triggerNoteCorrection() {
         state.noteTimers.push(
           setTimeout(() => {
             const el = document.getElementById('noteEditorField');
-            if (el) el.textContent = state.liveNoteText;
+            if (el) {
+              el.textContent = state.liveNoteText;
+              if (state.noteEditing) restoreCaret(el, before.length + replacement.length);
+            }
           }, 700)
         );
       }
@@ -803,6 +834,7 @@ function triggerNoteCorrection() {
       delLen -= 1;
       tick += 1;
       field.textContent = `${before}${toDelete.slice(0, delLen)}${after}`;
+      if (state.noteEditing) restoreCaret(field, before.length + delLen);
       if (tick % 2 === 1) playDeleteClick();
       state.noteTimers.push(setTimeout(deleteStep, 34));
     } else {
@@ -894,14 +926,15 @@ function bindHoldToOpenSettings(el, { onShortTap } = {}) {
       openSettings();
     }, 550);
   };
-  const endHold = () => clearTimeout(holdTimer);
+  const endHold = () => {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  };
 
-  el.addEventListener('touchstart', startHold, { passive: false });
-  el.addEventListener('touchend', endHold);
-  el.addEventListener('touchcancel', endHold);
-  el.addEventListener('mousedown', startHold);
-  el.addEventListener('mouseup', endHold);
-  el.addEventListener('mouseleave', endHold);
+  el.addEventListener('pointerdown', startHold);
+  el.addEventListener('pointerup', endHold);
+  el.addEventListener('pointercancel', endHold);
+  el.addEventListener('pointerleave', endHold);
 
   el.addEventListener('click', () => {
     if (holdTriggered) {
@@ -1180,13 +1213,15 @@ function bindEvents() {
         openSettings();
       }, 550);
     };
-    const up = () => clearTimeout(holdTimer);
+    const up = () => {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    };
 
-    relockZone.addEventListener('touchstart', down, { passive: false });
-    relockZone.addEventListener('touchend', up);
-    relockZone.addEventListener('touchcancel', up);
-    relockZone.addEventListener('mousedown', down);
-    relockZone.addEventListener('mouseup', up);
+    relockZone.addEventListener('pointerdown', down);
+    relockZone.addEventListener('pointerup', up);
+    relockZone.addEventListener('pointercancel', up);
+    relockZone.addEventListener('pointerleave', up);
 
     relockZone.addEventListener('click', () => {
       if (held) {
@@ -1220,14 +1255,18 @@ function bindEvents() {
     stopRingtone();
     state.callStatus = 'active';
     state.callSeconds = 0;
+    state.callStartedAt = performance.now();
     state.speakerOn = false;
     state.callMuted = false;
     clearInterval(state.callTimerId);
     state.callTimerId = setInterval(() => {
-      state.callSeconds += 1;
-      const timerEl = document.getElementById('callTimer');
-      if (timerEl) timerEl.textContent = formatCallTimer(state.callSeconds);
-    }, 1000);
+      const elapsed = Math.max(0, Math.floor((performance.now() - state.callStartedAt) / 1000));
+      if (elapsed !== state.callSeconds) {
+        state.callSeconds = elapsed;
+        const timerEl = document.getElementById('callTimer');
+        if (timerEl) timerEl.textContent = formatCallTimer(state.callSeconds);
+      }
+    }, 250);
     render();
   });
 
@@ -1346,9 +1385,10 @@ function bindEvents() {
     });
   });
 
-  // Fast 2-tap card picker
+  // Fast 2-tap card picker (zero 300ms delay via pointerdown)
   document.querySelectorAll('.cp-suit[data-suit]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       state.pickerSuit = btn.dataset.suit;
       const updated = getCardById(`${state.armedCard.rankCode}${state.pickerSuit}`);
       state.armedCard = updated;
@@ -1358,7 +1398,8 @@ function bindEvents() {
     });
   });
   document.querySelectorAll('.cp-rank[data-rank]').forEach((btn) => {
-    btn.addEventListener('click', () => {
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
       const updated = getCardById(`${btn.dataset.rank}${state.pickerSuit}`);
       state.armedCard = updated;
       settings.armedCardId = updated.id;
@@ -1548,6 +1589,10 @@ function bindEvents() {
     }
   });
 }
+
+// Preload home screenshot to eliminate any flash on unlock
+const _preloadHome = new Image();
+_preloadHome.src = state.customHomeImage || './home.jpg';
 
 setInterval(refreshLockClock, 10000);
 window.addEventListener('resize', refreshLockClock);

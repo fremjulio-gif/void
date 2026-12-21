@@ -82,7 +82,12 @@ export class MicEngine {
         }
       };
 
-      rec.onerror = () => {};
+      rec.onerror = (e) => {
+        if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed') {
+          this.stop();
+          this.setStage('denied');
+        }
+      };
       rec.onend = () => {
         if (this.running && this.stage === 'voice') {
           setTimeout(() => {
@@ -154,7 +159,9 @@ export class MicEngine {
       };
       this.rafId = requestAnimationFrame(loop);
     } catch {
-      // microphone denied or unavailable
+      // microphone denied or unavailable — report clean fallback state
+      this.stopClap();
+      this.setStage('denied');
     }
   }
 
