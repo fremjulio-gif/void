@@ -1512,8 +1512,33 @@ body,
   cursor: pointer;
   z-index: 55;
 }
+.home-screen.is-launching-app {
+  transform: scale(0.92);
+  filter: blur(8px) brightness(0.7);
+  transition: transform 0.36s cubic-bezier(0.32, 0.72, 0, 1), filter 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.notes-screen.is-opening {
+  transition:
+    transform 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.42s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.22s ease-out;
+  will-change: transform, border-radius, opacity;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
+}
+
+.notes-screen.is-closing {
+  transition:
+    transform 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+    border-radius 0.34s cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 0.28s ease-in;
+  will-change: transform, border-radius, opacity;
+}
+
 .home-notes-hotspot:active {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 0, 0, 0.24);
+  transform: scale(0.92);
+  transition: transform 90ms ease-out, background 90ms ease-out;
 }
 
 .home-cal-day {

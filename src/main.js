@@ -1056,14 +1056,57 @@ function bindEvents() {
     });
   }
 
-  // Home screen: Notes icon opens Notes trick
-  document.getElementById('homeNotesIcon')?.addEventListener('click', () => {
+  // Home screen: Notes icon opens Notes with authentic iOS 26 zoom-from-icon animation
+  document.getElementById('homeNotesIcon')?.addEventListener('click', (e) => {
     unlockAudio();
-    state.screen = 'notes';
+    const iconRect = e.currentTarget.getBoundingClientRect();
+    const shell = document.querySelector('.phone-shell');
+    const shellRect = shell?.getBoundingClientRect() || {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight
+    };
+    const homeEl = document.querySelector('.home-screen');
+    if (homeEl) homeEl.classList.add('is-launching-app');
+
+    // Morph Notes snapshot directly out of the icon rect
+    const startLeft = iconRect.left - shellRect.left;
+    const startTop = iconRect.top - shellRect.top;
+    const scaleX = iconRect.width / shellRect.width;
+    const scaleY = iconRect.height / shellRect.height;
+
+    state.notesOrigin = { startLeft, startTop, scaleX, scaleY };
+    state.notesLaunchAnim = true;
     state.noteEditing = false;
     state.noteCorrecting = false;
     state.noteCorrected = false;
-    render();
+
+    setTimeout(() => {
+      state.screen = 'notes';
+      render();
+      const notesEl = document.querySelector('.notes-screen');
+      if (notesEl) {
+        notesEl.style.transformOrigin = 'top left';
+        notesEl.style.transform = `translate3d(${startLeft}px, ${startTop}px, 0) scale(${scaleX}, ${scaleY})`;
+        notesEl.style.borderRadius = '28% / 14%';
+        notesEl.style.opacity = '0.25';
+        notesEl.style.overflow = 'hidden';
+        void notesEl.offsetWidth;
+        notesEl.classList.add('is-opening');
+        notesEl.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+        notesEl.style.borderRadius = '0px';
+        notesEl.style.opacity = '1';
+        setTimeout(() => {
+          notesEl.classList.remove('is-opening');
+          notesEl.style.transform = '';
+          notesEl.style.transformOrigin = '';
+          notesEl.style.borderRadius = '';
+          notesEl.style.overflow = '';
+          state.notesLaunchAnim = false;
+        }, 440);
+      }
+    }, 55);
   });
 
   // Home screen top-right corner: hold 550ms → Settings, double-tap → Lock
@@ -1156,6 +1199,22 @@ function bindEvents() {
 
   // Notes (#2) handlers
   document.getElementById('notesBack')?.addEventListener('click', () => {
+    const notesEl = document.querySelector('.notes-screen');
+    if (notesEl && state.notesOrigin) {
+      const { startLeft, startTop, scaleX, scaleY } = state.notesOrigin;
+      notesEl.style.transformOrigin = 'top left';
+      notesEl.style.overflow = 'hidden';
+      notesEl.classList.add('is-closing');
+      void notesEl.offsetWidth;
+      notesEl.style.transform = `translate3d(${startLeft}px, ${startTop}px, 0) scale(${scaleX}, ${scaleY})`;
+      notesEl.style.borderRadius = '28% / 14%';
+      notesEl.style.opacity = '0';
+      setTimeout(() => {
+        state.screen = 'unlocked';
+        render();
+      }, 340);
+      return;
+    }
     state.screen = 'lock';
     render();
   });
