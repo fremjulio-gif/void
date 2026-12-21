@@ -1,8 +1,18 @@
+import {
+  drawPip,
+  renderAceCenter,
+  renderCardBackSVG,
+  renderCourtCard,
+  renderNumberPips
+} from './bicycle-art.js';
+
+export { renderCardBackSVG };
+
 export const SUITS = [
-  { code: 'H', name: 'Cœur', symbol: '♥', color: '#E11D48', file: 'coeur' },
-  { code: 'D', name: 'Carreau', symbol: '♦', color: '#E11D48', file: 'carreau' },
-  { code: 'S', name: 'Pique', symbol: '♠', color: '#111827', file: 'pique' },
-  { code: 'C', name: 'Trèfle', symbol: '♣', color: '#111827', file: 'trefle' }
+  { code: 'H', name: 'Cœur', symbol: '♥', color: '#CF1420', file: 'coeur' },
+  { code: 'D', name: 'Carreau', symbol: '♦', color: '#CF1420', file: 'carreau' },
+  { code: 'S', name: 'Pique', symbol: '♠', color: '#111111', file: 'pique' },
+  { code: 'C', name: 'Trèfle', symbol: '♣', color: '#111111', file: 'trefle' }
 ];
 
 export const RANKS = [
@@ -16,9 +26,9 @@ export const RANKS = [
   { code: '8', label: '8', name: '8' },
   { code: '9', label: '9', name: '9' },
   { code: '10', label: '10', name: '10' },
-  { code: 'J', label: 'V', name: 'Valet' },
-  { code: 'Q', label: 'D', name: 'Dame' },
-  { code: 'K', label: 'R', name: 'Roi' }
+  { code: 'J', label: 'J', name: 'Valet' },
+  { code: 'Q', label: 'Q', name: 'Dame' },
+  { code: 'K', label: 'K', name: 'Roi' }
 ];
 
 export const ALL_CARDS = SUITS.flatMap((suit) =>
@@ -150,35 +160,36 @@ export function parseCardFromSpeech(rawTranscript) {
 export function renderCardSVG(card) {
   const c = typeof card === 'string' ? getCardById(card) : card;
   const isFace = ['J', 'Q', 'K'].includes(c.rankCode);
-  const centerFontSize = isFace ? 96 : c.rankCode === 'A' ? 128 : 112;
-  const centerLabel = isFace ? c.rankLabel : c.symbol;
+  const isTen = c.rankCode === '10';
+
+  const centerArtwork =
+    c.rankCode === 'A'
+      ? renderAceCenter(c.suitCode, c.color)
+      : isFace
+        ? renderCourtCard(c.rankCode, c.suitCode, c.color)
+        : renderNumberPips(c.rankCode, c.suitCode, c.color);
+
+  const cornerIndex = `
+    <g fill="${c.color}">
+      <text
+        x="22"
+        y="40"
+        font-family="Georgia, 'Times New Roman', serif"
+        font-size="${isTen ? 27 : 31}"
+        font-weight="700"
+        text-anchor="middle"
+        letter-spacing="${isTen ? '-0.09em' : '-0.02em'}"
+        transform="translate(22 40) scale(${isTen ? '0.78' : '0.84'}, 1.06) translate(-22 -40)"
+      >${c.rankLabel}</text>
+      ${drawPip(c.suitCode, 22, 57, 0.86, c.color, false)}
+    </g>
+  `;
 
   return `
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 420" role="img" aria-label="${c.label}">
-  <defs>
-    <linearGradient id="cardBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#ffffff"/>
-      <stop offset="100%" stop-color="#f3f4f6"/>
-    </linearGradient>
-    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-opacity="0.18"/>
-    </filter>
-  </defs>
-  <rect x="6" y="6" width="288" height="408" rx="26" fill="url(#cardBg)" stroke="#e5e7eb" stroke-width="2"/>
-  <g fill="${c.color}" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">
-    <text x="34" y="56" font-size="38" font-weight="700" text-anchor="middle">${c.rankLabel}</text>
-    <text x="34" y="88" font-size="30" text-anchor="middle">${c.symbol}</text>
-  </g>
-  <g fill="${c.color}" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" transform="rotate(180 150 210)">
-    <text x="34" y="56" font-size="38" font-weight="700" text-anchor="middle">${c.rankLabel}</text>
-    <text x="34" y="88" font-size="30" text-anchor="middle">${c.symbol}</text>
-  </g>
-  ${
-    isFace
-      ? `<rect x="68" y="82" width="164" height="256" rx="16" fill="none" stroke="${c.color}" stroke-opacity="0.18" stroke-width="2"/>
-         <text x="150" y="205" font-size="44" text-anchor="middle" fill="${c.color}" font-family="-apple-system, sans-serif">${c.symbol}</text>
-         <text x="150" y="275" font-size="${centerFontSize}" font-weight="700" text-anchor="middle" fill="${c.color}" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">${centerLabel}</text>`
-      : `<text x="150" y="246" font-size="${centerFontSize}" text-anchor="middle" fill="${c.color}" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif">${centerLabel}</text>`
-  }
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 252 352" role="img" aria-label="${c.label}">
+  <rect x="2" y="2" width="248" height="348" rx="14" fill="#fcfcfa" stroke="#d8d8d4" stroke-width="1.5"/>
+  ${cornerIndex}
+  <g transform="rotate(180 126 176)">${cornerIndex}</g>
+  ${centerArtwork}
 </svg>`.trim();
 }

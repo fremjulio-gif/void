@@ -41,6 +41,7 @@ import {
   renderNoteEditorView,
   renderNotesListView
 } from './views/notes.js';
+import { bindCardReveal, renderCardRevealStage } from './views/card-reveal.js';
 
 function refreshLockClock() {
   drawLockClock(document.getElementById('liveClock'), formatClock());
@@ -324,12 +325,13 @@ function renderUnlockedView() {
 }
 
 function renderCardRevealView() {
-  return `
-    <div class="card-reveal" id="cardReveal">
-      <div class="card-reveal-frame">${renderCardSVG(state.armedCard)}</div>
-      ${homeIndicatorHTML()}
-    </div>
-  `;
+  return renderCardRevealStage({
+    card: state.armedCard,
+    backColor: settings.cardBackColor || 'red',
+    startSide: settings.cardStartSide || 'front',
+    scalePct: settings.cardScalePct || 100,
+    homeIndicatorHTML
+  });
 }
 
 function renderBlackoutOverlay() {
@@ -376,6 +378,24 @@ function renderCardPickerHTML() {
       </div>
       <div class="cp-suits">${suitsHTML}</div>
       <div class="cp-ranks">${ranksHTML}</div>
+    </div>
+    <div class="s-row s-row-inline">
+      <label>Dos Bicycle</label>
+      <div class="s-back-toggle">
+        <button type="button" class="s-back-btn red ${settings.cardBackColor === 'red' ? 'active' : ''}" data-back="red">Rouge</button>
+        <button type="button" class="s-back-btn blue ${settings.cardBackColor === 'blue' ? 'active' : ''}" data-back="blue">Bleu</button>
+      </div>
+    </div>
+    <div class="s-row s-row-inline">
+      <label>Carte plein écran</label>
+      <select class="s-select s-w-md" id="sCardStartSide">
+        <option value="front" ${settings.cardStartSide === 'front' ? 'selected' : ''}>Face d'abord</option>
+        <option value="back" ${settings.cardStartSide === 'back' ? 'selected' : ''}>Dos d'abord (tap = flip)</option>
+      </select>
+    </div>
+    <div class="s-row">
+      <label>Taille carte (${settings.cardScalePct || 100}% — ratio poker 63×88)</label>
+      <input class="s-range" type="range" min="80" max="115" step="1" id="sCardScale" value="${settings.cardScalePct || 100}" />
     </div>
   `;
 }
@@ -1065,11 +1085,17 @@ function bindEvents() {
     }
   });
 
-  // Card reveal close
-  document.getElementById('cardReveal')?.addEventListener('click', () => {
-    state.screen = 'lock';
-    render();
-  });
+  // Tactile Bicycle Card Reveal (3D flip + free-direction pull-out illusion)
+  if (state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card')) {
+    bindCardReveal({
+      initialFlipped: settings.cardStartSide === 'back',
+      onExitToLock: () => {
+        state.screen = 'lock';
+        render();
+      },
+      onOpenSettings: () => openSettings()
+    });
+  }
 
   // Home screen top-right corner: hold 550ms → Settings, double-tap → Lock
   const relockZone = document.getElementById('homeRelockZone');
@@ -1256,6 +1282,23 @@ function bindEvents() {
       saveSettings(settings);
       render();
     });
+  });
+  document.querySelectorAll('.s-back-btn[data-back]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      settings.cardBackColor = btn.dataset.back;
+      saveSettings(settings);
+      render();
+    });
+  });
+  document.getElementById('sCardStartSide')?.addEventListener('change', (e) => {
+    settings.cardStartSide = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('sCardScale')?.addEventListener('input', (e) => {
+    settings.cardScalePct = Number(e.target.value);
+    saveSettings(settings);
+    const lbl = e.target.previousElementSibling;
+    if (lbl) lbl.textContent = `Taille carte (${settings.cardScalePct}% — ratio poker 63×88)`;
   });
 
   // Trick-specific controls

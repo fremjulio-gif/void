@@ -7,6 +7,11 @@ export const DEFAULT_SETTINGS = {
   showArmDot: false,
   blackoutStandby: false,
 
+  // Card appearance (Bicycle Poker 63×88 mm)
+  cardBackColor: 'red', // 'red' | 'blue'
+  cardStartSide: 'front', // 'front' | 'back'
+  cardScalePct: 100, // 80 - 115
+
   // Tour #8 — AirDrop Fantôme
   senderName: 'Inconnu',
   airdropTriggerMode: 'voice-then-clap', // 'voice-then-clap' | 'clap-only'

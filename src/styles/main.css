@@ -383,10 +383,10 @@ body,
 
 .airdrop-thumb {
   width: 44px;
-  height: 58px;
-  border-radius: 9px;
+  height: 61px;
+  border-radius: 5px;
   overflow: hidden;
-  background: #fff;
+  background: #fcfcfa;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
   flex-shrink: 0;
 }
@@ -428,35 +428,85 @@ body,
   background: rgba(255, 255, 255, 0.32);
 }
 
-/* Fullscreen Card Studio Reveal */
+/* Fullscreen Pure OLED Tactile Bicycle Card Stage (63×88 mm poker ratio) */
 .card-reveal {
   position: absolute;
   inset: 0;
   z-index: 60;
   background: #000;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px;
+  overflow: hidden;
   touch-action: none;
-  animation: revealEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: revealEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-reveal-hold {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 150px;
+  height: 84px;
+  z-index: 65;
+}
+
+.card-stage-3d {
+  aspect-ratio: 63 / 88;
+  perspective: 1400px;
+  position: relative;
+}
+
+.card-drag-shell {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  will-change: transform;
+  filter: drop-shadow(0 20px 44px rgba(0, 0, 0, 0.65));
+  transition: filter 120ms ease-out;
+}
+
+.card-drag-shell.is-grabbed {
+  cursor: grabbing;
+  filter: drop-shadow(0 30px 60px rgba(0, 0, 0, 0.85));
+}
+
+.card-flipper {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-flipper.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 5.5% / 4%;
+  overflow: hidden;
+}
+
+.card-face svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.card-back {
+  transform: rotateY(180deg);
 }
 
 @keyframes revealEnter {
-  from { opacity: 0; transform: scale(0.94); }
+  from { opacity: 0; transform: scale(0.95); }
   to { opacity: 1; transform: scale(1); }
-}
-
-.card-reveal-frame {
-  width: min(82vw, 310px);
-  filter: drop-shadow(0 24px 48px rgba(255, 255, 255, 0.08));
-}
-
-.card-reveal-frame svg {
-  width: 100%;
-  height: auto;
-  display: block;
 }
 
 /* Passcode Screen (Tour #9) */
@@ -1290,6 +1340,35 @@ body,
 .cp-rank.active {
   background: var(--ios-blue);
   border-color: transparent;
+}
+
+/* Bicycle Red / Blue back selector */
+.s-back-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  width: 165px;
+}
+
+.s-back-btn {
+  height: 34px;
+  border-radius: 9px;
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.s-back-btn.red.active {
+  background: #ba1422;
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.s-back-btn.blue.active {
+  background: #134a9e;
+  border-color: rgba(255, 255, 255, 0.45);
 }
 
 /* Home Screen Unlock View (fly-in iOS animation) */
