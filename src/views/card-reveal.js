@@ -1,4 +1,4 @@
-import { renderCardBackSVG, renderCardSVG } from '../core/cards.js';
+import { renderCardBackHTML, renderCardFaceHTML } from '../core/cards.js';
 import { projectMomentum, runSpring } from '../core/motion.js';
 
 /**
@@ -19,8 +19,8 @@ export function renderCardRevealStage({ card, backColor = 'red', startSide = 'fr
       <div class="card-stage-3d" id="cardStage3d" style="width: min(94vw, ${widthPx}px);">
         <div class="card-drag-shell" id="cardDragShell">
           <div class="card-flipper ${flippedClass}" id="cardFlipper">
-            <div class="card-face card-front">${renderCardSVG(card)}</div>
-            <div class="card-face card-back">${renderCardBackSVG(backColor)}</div>
+            <div class="card-face card-front">${renderCardFaceHTML(card)}</div>
+            <div class="card-face card-back">${renderCardBackHTML(backColor)}</div>
           </div>
         </div>
       </div>

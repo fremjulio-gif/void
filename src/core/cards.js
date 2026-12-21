@@ -193,3 +193,38 @@ export function renderCardSVG(card) {
   ${centerArtwork}
 </svg>`.trim();
 }
+
+/**
+ * Real PNG loader (public/cards/<ID>.png) with instant SVG fallback if file is absent.
+ */
+export function renderCardFaceHTML(card) {
+  const c = typeof card === 'string' ? getCardById(card) : card;
+  return `
+    <div class="card-art-layer">
+      ${renderCardSVG(c)}
+      <img
+        class="card-photo-override"
+        src="./cards/${c.id}.png"
+        alt="${c.label}"
+        draggable="false"
+        onerror="this.remove()"
+      />
+    </div>
+  `.trim();
+}
+
+export function renderCardBackHTML(colorMode = 'red') {
+  const mode = colorMode === 'blue' ? 'blue' : 'red';
+  return `
+    <div class="card-art-layer">
+      ${renderCardBackSVG(mode)}
+      <img
+        class="card-photo-override"
+        src="./cards/back_${mode}.png"
+        alt="Dos Bicycle ${mode === 'blue' ? 'bleu' : 'rouge'}"
+        draggable="false"
+        onerror="this.remove()"
+      />
+    </div>
+  `.trim();
+}

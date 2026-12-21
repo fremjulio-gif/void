@@ -1,11 +1,10 @@
 import './styles/main.css';
 import {
-  ALL_CARDS,
   RANKS,
   SUITS,
   cardWithArticle,
   getCardById,
-  renderCardSVG
+  renderCardFaceHTML
 } from './core/cards.js';
 import {
   loadCustomHomeImage,
@@ -31,7 +30,7 @@ import {
   ICON_DOC_FILE,
   ICON_TORCH
 } from './core/icons.js';
-import { MicEngine } from './core/mic.js';
+import { MotionTriggerEngine } from './core/motion-trigger.js';
 import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
 import { formatCallTimer, renderCallView } from './views/call.js';
@@ -52,10 +51,10 @@ const settings = loadSettings();
 const state = {
   screen: settings.activeTrick === 'notes' ? 'notes' : 'lock', // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
   settingsOpen: false,
-  blackout: false,
+  aodDimmed: false,
   armedCard: getCardById(settings.armedCardId),
   customHomeImage: loadCustomHomeImage(),
-  micStatus: 'idle', // 'idle' | 'voice' | 'clap'
+  motionStatus: 'idle', // 'idle' | 'armed' | 'denied'
   torchOn: false,
   pickerSuit: getCardById(settings.armedCardId).suitCode,
 
@@ -133,54 +132,29 @@ function clearPendingTimers() {
   state.noteTimers = [];
 }
 
-function getMicModeForActiveTrick() {
-  if (settings.activeTrick === 'airdrop') return settings.airdropTriggerMode || 'voice-then-clap';
-  if (settings.activeTrick === 'call') return 'voice-only';
-  if (settings.activeTrick === 'notes') return 'voice-only';
-  return 'voice-only';
-}
-
-function micStatusLabel() {
-  if (state.micStatus === 'voice') return 'voix…';
-  if (state.micStatus === 'clap') return 'claquement…';
+function motionStatusLabel() {
+  if (state.motionStatus === 'armed') return 'prêt (tap table)';
+  if (state.motionStatus === 'denied') return 'refusé';
   return 'inactif';
 }
 
-const mic = new MicEngine({
-  getThreshold: () => Number(settings.clapThreshold) || 0.3,
+const motionTrigger = new MotionTriggerEngine({
+  getThreshold: () => Number(settings.motionThreshold) || 1.35,
   onStatusChange: (stage) => {
-    state.micStatus = stage;
+    state.motionStatus = stage;
     updateArmDot();
-    const micBtn = document.getElementById('btnToggleMic');
-    const micLabel = document.getElementById('micStageLabel');
-    if (micBtn) {
-      micBtn.textContent = stage === 'idle' ? 'Activer micro' : `Couper (${micStatusLabel()})`;
+    const btn = document.getElementById('btnToggleMotion');
+    const lbl = document.getElementById('motionStageLabel');
+    if (btn) {
+      btn.textContent = stage === 'armed' ? 'Couper capteur' : 'Activer capteur choc';
     }
-    if (micLabel) {
-      micLabel.textContent = micStatusLabel();
-    }
+    if (lbl) lbl.textContent = motionStatusLabel();
   },
-  onCardDetected: (card) => {
-    state.armedCard = card;
-    state.pickerSuit = card.suitCode;
-    settings.armedCardId = card.id;
-    saveSettings(settings);
-    updateArmDot();
-
-    const armedText = document.getElementById('armedCardText');
-    if (armedText) armedText.textContent = `Armée : ${card.label}`;
-
-    if (settings.activeTrick === 'call' && (state.screen === 'lock' || state.blackout)) {
-      clearTimeout(state.callDelayTimer);
-      const delay = Math.max(0, Number(settings.callDelaySec) || 7) * 1000;
-      state.callDelayTimer = setTimeout(() => triggerCall(), delay);
-    } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
-      scheduleNoteCorrection();
-    }
-  },
-  onClapDetected: () => {
-    if (settings.activeTrick === 'airdrop' && (state.screen === 'lock' || state.blackout) && !state.airdropVisible) {
+  onTrigger: () => {
+    if (settings.activeTrick === 'airdrop' && state.screen === 'lock' && !state.airdropVisible) {
       triggerAirDrop();
+    } else if (settings.activeTrick === 'call' && state.screen === 'lock') {
+      triggerCall();
     } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
       triggerNoteCorrection();
     }
@@ -190,8 +164,7 @@ const mic = new MicEngine({
 function updateArmDot() {
   const dot = document.getElementById('armDot');
   if (!dot) return;
-  dot.classList.toggle('visible', Boolean(settings.showArmDot) && state.micStatus !== 'idle');
-  dot.classList.toggle('clap', state.micStatus === 'clap');
+  dot.classList.toggle('visible', Boolean(settings.showArmDot) && state.motionStatus === 'armed');
 }
 
 function statusBarHTML() {
@@ -221,7 +194,7 @@ function renderAirDropCard() {
   if (!state.airdropVisible) return '';
   const card = state.armedCard;
   const sender = settings.senderName || 'Inconnu';
-  const thumb = settings.airdropThumbMode === 'doc' ? ICON_DOC_FILE : renderCardSVG(card);
+  const thumb = settings.airdropThumbMode === 'doc' ? ICON_DOC_FILE : renderCardFaceHTML(card);
 
   return `
     <div class="airdrop-card" id="airdropCard">
@@ -246,7 +219,7 @@ function renderAirDropCard() {
 
 function renderLockView() {
   return `
-    <div class="lock-screen">
+    <div class="lock-screen ${state.aodDimmed ? 'is-aod' : ''}">
       ${statusBarHTML()}
       <div class="clock-block" id="clockHoldArea">
         <div class="lock-date">${formatFrDate()}</div>
@@ -332,15 +305,6 @@ function renderCardRevealView() {
     scalePct: settings.cardScalePct || 100,
     homeIndicatorHTML
   });
-}
-
-function renderBlackoutOverlay() {
-  if (!state.blackout) return '';
-  return `
-    <div class="blackout-overlay" id="blackoutOverlay">
-      <div class="blackout-hold-zone" id="blackoutHoldZone"></div>
-    </div>
-  `;
 }
 
 function renderCardPickerHTML() {
@@ -458,22 +422,15 @@ function renderTrickSpecificSettings() {
         <input class="s-input" id="sSenderName" value="${escapeHTML(settings.senderName)}" placeholder="Inconnu" />
       </div>
       <div class="s-row s-row-inline">
-        <label>Déclenchement</label>
-        <select class="s-select s-w-md" id="sAirDropMode">
-          <option value="voice-then-clap" ${settings.airdropTriggerMode === 'voice-then-clap' ? 'selected' : ''}>Voix → Claquement</option>
-          <option value="clap-only" ${settings.airdropTriggerMode === 'clap-only' ? 'selected' : ''}>Claquement seul</option>
-        </select>
-      </div>
-      <div class="s-row s-row-inline">
         <label>Miniature à droite</label>
         <select class="s-select s-w-md" id="sAirDropThumb">
-          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte studio</option>
+          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte Bicycle</option>
           <option value="doc" ${settings.airdropThumbMode === 'doc' ? 'selected' : ''}>Icône document PNG</option>
         </select>
       </div>
       <div class="s-row">
-        <label>Sensibilité claquement (${Number(settings.clapThreshold).toFixed(2)})</label>
-        <input class="s-range" type="range" min="0.12" max="0.7" step="0.02" id="sClap" value="${settings.clapThreshold}" />
+        <label>Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})</label>
+        <input class="s-range" type="range" min="0.5" max="3.5" step="0.1" id="sMotion" value="${settings.motionThreshold}" />
       </div>
       <div class="s-row s-row-inline">
         <label>Délai secours (appui long torche)</label>
@@ -486,8 +443,8 @@ function renderTrickSpecificSettings() {
         </select>
       </div>
       <div class="s-row s-row-inline">
-        <label>Écran noir (veille OLED)</label>
-        <input type="checkbox" id="sBlackout" ${settings.blackoutStandby ? 'checked' : ''} />
+        <label>Veille Always-On (assombri)</label>
+        <input type="checkbox" id="sAodStandby" ${settings.aodStandby ? 'checked' : ''} />
       </div>
     `;
   }
@@ -499,7 +456,7 @@ function renderTrickSpecificSettings() {
         <input class="s-input" id="sCallerName" value="${escapeHTML(settings.callerName)}" placeholder="Numéro masqué" />
       </div>
       <div class="s-row s-row-inline">
-        <label>Délai avant sonnerie</label>
+        <label>Délai secours (appui long torche)</label>
         <select class="s-select s-w-sm" id="sCallDelay">
           ${[3, 5, 7, 10, 15, 25]
             .map(
@@ -509,12 +466,16 @@ function renderTrickSpecificSettings() {
         </select>
       </div>
       <div class="s-row">
+        <label>Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})</label>
+        <input class="s-range" type="range" min="0.5" max="3.5" step="0.1" id="sMotion" value="${settings.motionThreshold}" />
+      </div>
+      <div class="s-row">
         <label>Phrase vocale ({card} = carte armée)</label>
         <textarea class="s-input s-textarea" id="sCallTemplate" rows="2">${escapeHTML(settings.callLineTemplate)}</textarea>
       </div>
       <div class="s-row s-row-inline">
-        <label>Écran noir (veille OLED)</label>
-        <input type="checkbox" id="sBlackout" ${settings.blackoutStandby ? 'checked' : ''} />
+        <label>Veille Always-On (assombri)</label>
+        <input type="checkbox" id="sAodStandby" ${settings.aodStandby ? 'checked' : ''} />
       </div>
     `;
   }
@@ -558,8 +519,8 @@ function renderSettingsDrawer() {
       ? 'Ouvrir écran Code'
       : settings.activeTrick === 'notes'
         ? 'Ouvrir Notes'
-        : settings.blackoutStandby
-          ? 'Passer en veille'
+        : settings.aodStandby
+          ? 'Mettre en veille AOD'
           : 'Mettre en place';
 
   const secondaryTestLabel =
@@ -599,7 +560,7 @@ function renderSettingsDrawer() {
         ${renderTrickSpecificSettings()}
 
         <div class="s-row s-row-inline s-divider-top">
-          <label>Point témoin micro (<span id="micStageLabel">${micStatusLabel()}</span>)</label>
+          <label>Point témoin capteur (<span id="motionStageLabel">${motionStatusLabel()}</span>)</label>
           <input type="checkbox" id="sShowDot" ${settings.showArmDot ? 'checked' : ''} />
         </div>
         <div class="s-row s-row-inline">
@@ -608,8 +569,8 @@ function renderSettingsDrawer() {
         </div>
 
         <div class="s-grid">
-          <button class="s-action" type="button" id="btnToggleMic">
-            ${state.micStatus === 'idle' ? 'Activer micro' : `Couper (${micStatusLabel()})`}
+          <button class="s-action" type="button" id="btnToggleMotion">
+            ${state.motionStatus === 'armed' ? 'Couper capteur' : 'Activer capteur choc'}
           </button>
           <button class="s-action" type="button" id="btnSecondaryTest">${secondaryTestLabel}</button>
         </div>
@@ -645,10 +606,9 @@ function render() {
 
   app.innerHTML = `
     <div class="phone-shell">
-      <div class="wallpaper ${blurred}" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
-      <div class="arm-dot ${settings.showArmDot && state.micStatus !== 'idle' ? 'visible' : ''} ${state.micStatus === 'clap' ? 'clap' : ''}" id="armDot"></div>
+      <div class="wallpaper ${blurred} ${state.screen === 'lock' && state.aodDimmed ? 'is-aod' : ''}" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
+      <div class="arm-dot ${settings.showArmDot && state.motionStatus === 'armed' ? 'visible' : ''}" id="armDot"></div>
       ${content}
-      ${renderBlackoutOverlay()}
       ${renderSettingsDrawer()}
     </div>
   `;
@@ -659,7 +619,7 @@ function render() {
 function openPasscodeScreen() {
   unlockAudio();
   state.screen = 'passcode';
-  state.blackout = false;
+  state.aodDimmed = false;
   state.enteredDigits = '';
   state.passcodeAttempts = 0;
   state.passcodeShake = false;
@@ -670,7 +630,7 @@ function openPasscodeScreen() {
 function triggerAirDrop() {
   unlockAudio();
   clearTimeout(state.backupTimer);
-  state.blackout = false;
+  state.aodDimmed = false;
   state.screen = 'lock';
   state.airdropVisible = true;
   playAirDropChime();
@@ -683,7 +643,7 @@ function triggerCall() {
   clearTimeout(state.callDelayTimer);
   clearInterval(state.callTimerId);
   stopPhoneLineAmbience();
-  state.blackout = false;
+  state.aodDimmed = false;
   state.airdropVisible = false;
   state.screen = 'call';
   state.callStatus = 'incoming';
@@ -905,24 +865,16 @@ function bindEvents() {
   bindHoldToOpenSettings(document.getElementById('clockHoldArea'));
   bindHoldToOpenSettings(document.getElementById('passcodeUrgence'));
   bindHoldToOpenSettings(document.getElementById('notesMenu'));
-  bindHoldToOpenSettings(document.getElementById('blackoutHoldZone'));
   bindHoldToOpenSettings(document.getElementById('noteMenuBtn'), {
     onShortTap: () => scheduleNoteCorrection()
   });
 
-  // Blackout overlay: double-tap wakes to lock screen
-  const blackoutEl = document.getElementById('blackoutOverlay');
-  if (blackoutEl) {
-    let lastTap = 0;
-    blackoutEl.addEventListener('click', (e) => {
-      if (e.target.closest('#blackoutHoldZone')) return;
-      const now = Date.now();
-      if (now - lastTap < 360) {
-        state.blackout = false;
-        state.screen = 'lock';
-        render();
-      }
-      lastTap = now;
+  // Tap on AOD dimmed lock screen wakes up smoothly
+  if (state.screen === 'lock' && state.aodDimmed) {
+    document.querySelector('.lock-screen')?.addEventListener('click', (e) => {
+      if (e.target.closest('#clockHoldArea')) return;
+      state.aodDimmed = false;
+      render();
     });
   }
 
@@ -977,7 +929,7 @@ function bindEvents() {
     state.airdropVisible = false;
     render();
     if (settings.activeTrick === 'airdrop') {
-      mic.start({ mode: 'clap-only' });
+      motionTrigger.start();
     }
   });
   document.getElementById('airdropAccept')?.addEventListener('click', () => {
@@ -1338,26 +1290,23 @@ function bindEvents() {
     settings.senderName = e.target.value || 'Inconnu';
     saveSettings(settings);
   });
-  document.getElementById('sAirDropMode')?.addEventListener('change', (e) => {
-    settings.airdropTriggerMode = e.target.value;
-    saveSettings(settings);
-  });
   document.getElementById('sAirDropThumb')?.addEventListener('change', (e) => {
     settings.airdropThumbMode = e.target.value;
     saveSettings(settings);
   });
-  document.getElementById('sClap')?.addEventListener('input', (e) => {
-    settings.clapThreshold = Number(e.target.value);
+  document.getElementById('sMotion')?.addEventListener('input', (e) => {
+    settings.motionThreshold = Number(e.target.value);
     saveSettings(settings);
+    const lbl = e.target.previousElementSibling;
+    if (lbl) lbl.textContent = `Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})`;
   });
   document.getElementById('sBackupDelay')?.addEventListener('change', (e) => {
     settings.backupDelaySec = Number(e.target.value);
     saveSettings(settings);
   });
-  document.getElementById('sBlackout')?.addEventListener('change', (e) => {
-    settings.blackoutStandby = e.target.checked;
+  document.getElementById('sAodStandby')?.addEventListener('change', (e) => {
+    settings.aodStandby = e.target.checked;
     saveSettings(settings);
-    render();
   });
 
   document.getElementById('sCallerName')?.addEventListener('input', (e) => {
@@ -1400,12 +1349,12 @@ function bindEvents() {
   });
 
   // Settings action buttons
-  document.getElementById('btnToggleMic')?.addEventListener('click', async () => {
+  document.getElementById('btnToggleMotion')?.addEventListener('click', async () => {
     unlockAudio();
-    if (state.micStatus !== 'idle') {
-      mic.stop();
+    if (state.motionStatus === 'armed') {
+      motionTrigger.stop();
     } else {
-      await mic.start({ mode: getMicModeForActiveTrick() });
+      await motionTrigger.start();
     }
     render();
   });
@@ -1416,14 +1365,14 @@ function bindEvents() {
       state.settingsOpen = false;
       state.screen = 'lock';
       state.airdropVisible = false;
-      state.blackout = Boolean(settings.blackoutStandby);
+      state.aodDimmed = Boolean(settings.aodStandby);
       clearTimeout(state.backupTimer);
       state.backupTimer = setTimeout(() => triggerAirDrop(), 3000);
       render();
     } else if (settings.activeTrick === 'call') {
       state.settingsOpen = false;
       state.screen = 'lock';
-      state.blackout = Boolean(settings.blackoutStandby);
+      state.aodDimmed = Boolean(settings.aodStandby);
       clearTimeout(state.callDelayTimer);
       state.callDelayTimer = setTimeout(() => triggerCall(), 3000);
       render();
@@ -1454,21 +1403,17 @@ function bindEvents() {
     if (settings.activeTrick === 'passcode') {
       openPasscodeScreen();
     } else if (settings.activeTrick === 'notes') {
-      state.blackout = false;
+      state.aodDimmed = false;
       state.screen = 'notes';
       state.noteCorrecting = false;
       state.noteCorrected = false;
       render();
-    } else if (settings.activeTrick === 'airdrop') {
+      await motionTrigger.start();
+    } else if (settings.activeTrick === 'airdrop' || settings.activeTrick === 'call') {
       state.screen = 'lock';
-      state.blackout = Boolean(settings.blackoutStandby);
+      state.aodDimmed = Boolean(settings.aodStandby);
       render();
-      await mic.start({ mode: getMicModeForActiveTrick() });
-    } else if (settings.activeTrick === 'call') {
-      state.screen = 'lock';
-      state.blackout = Boolean(settings.blackoutStandby);
-      render();
-      await mic.start({ mode: getMicModeForActiveTrick() });
+      await motionTrigger.start();
     }
   });
 }

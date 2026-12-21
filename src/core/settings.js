@@ -1,22 +1,23 @@
-const STORAGE_KEY = 'void_magic_settings_v3';
+const STORAGE_KEY = 'void_magic_settings_v4';
 const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
   activeTrick: 'passcode', // 'airdrop' | 'passcode' | 'call' | 'notes'
   armedCardId: '7H',
   showArmDot: false,
-  blackoutStandby: false,
+  aodStandby: false, // Always-On Display dimmed lock screen (natural iOS standby)
 
   // Card appearance (Bicycle Poker 63×88 mm)
   cardBackColor: 'red', // 'red' | 'blue'
   cardStartSide: 'front', // 'front' | 'back'
   cardScalePct: 100, // 80 - 115
 
+  // Accelerometer tap-on-table trigger (0 microphone, 0 iOS orange dot)
+  motionThreshold: 1.35, // 0.5 - 3.5 m/s²
+
   // Tour #8 — AirDrop Fantôme
   senderName: 'Inconnu',
-  airdropTriggerMode: 'voice-then-clap', // 'voice-then-clap' | 'clap-only'
   airdropThumbMode: 'card', // 'card' | 'doc'
-  clapThreshold: 0.3,
   backupDelaySec: 3,
 
   // Tour #9 — Le Code de Verrouillage

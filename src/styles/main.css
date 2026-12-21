@@ -69,6 +69,23 @@ body,
   transform: scale(1.01);
 }
 
+/* Always-On Display (natural dimmed iPhone standby, status bar stays legitimate) */
+.wallpaper.is-aod {
+  filter: saturate(0.35) brightness(0.24) contrast(1.08) hue-rotate(12deg);
+  transform: scale(1);
+}
+
+.lock-screen.is-aod .clock-block {
+  opacity: 0.36;
+  transition: opacity 0.35s ease;
+}
+
+.lock-screen.is-aod .lock-bottom {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
 /* Status Bar (iPhone 13 mini proportions) */
 .status-bar {
   position: relative;
@@ -497,6 +514,27 @@ body,
 .card-face svg {
   width: 100%;
   height: 100%;
+  display: block;
+}
+
+.card-art-layer {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.card-art-layer svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.card-photo-override {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   display: block;
 }
 
