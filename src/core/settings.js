@@ -3,7 +3,7 @@ const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
   activeTrick: 'passcode', // 'airdrop' | 'passcode' | 'call' | 'notes'
-  armedCardId: '7H',
+  armedCardId: 'KH', // Roi de Cœur par défaut pour tous les tours
   showArmDot: false,
   aodStandby: false, // Always-On Display dimmed lock screen (natural iOS standby)
 
@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   callLineTemplate: 'Ne cherche plus… ta carte, c’est {card}.',
 
   // Tour #2 — La Note qui se Corrige
-  noteText: 'Prédiction pour ce soir : je parie sur le 3 de Trèfle.',
+  noteText: 'Prédiction pour ce soir : je parie sur le Roi de Cœur.',
   noteStyle: 'retype', // 'retype' | 'strike'
   noteDelaySec: 3,
 

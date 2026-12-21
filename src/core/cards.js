@@ -47,7 +47,7 @@ export const ALL_CARDS = SUITS.flatMap((suit) =>
 );
 
 export function getCardById(id) {
-  return ALL_CARDS.find((c) => c.id === id) || ALL_CARDS[6];
+  return ALL_CARDS.find((c) => c.id === id) || ALL_CARDS[12]; // Roi de Cœur (KH)
 }
 
 export function cardWithArticle(card) {

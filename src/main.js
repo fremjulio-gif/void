@@ -48,8 +48,29 @@ function refreshLockClock() {
 
 const settings = loadSettings();
 
+// Apply URL preset if launched from an iOS Home Screen shortcut (?trick=notes&screen=notes)
+const launchParams = new URLSearchParams(window.location.search);
+const paramTrick = launchParams.get('trick');
+const paramScreen = launchParams.get('screen');
+const paramCard = launchParams.get('card');
+if (paramTrick && ['passcode', 'airdrop', 'call', 'notes'].includes(paramTrick)) {
+  settings.activeTrick = paramTrick;
+  saveSettings(settings);
+}
+if (paramCard) {
+  settings.armedCardId = paramCard;
+  saveSettings(settings);
+}
+const allowedScreens = ['lock', 'passcode', 'unlocked', 'notes', 'noteEditor'];
+const initialScreen =
+  paramScreen && allowedScreens.includes(paramScreen)
+    ? paramScreen
+    : settings.activeTrick === 'notes'
+      ? 'notes'
+      : 'lock';
+
 const state = {
-  screen: settings.activeTrick === 'notes' ? 'notes' : 'lock', // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
+  screen: initialScreen, // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
   settingsOpen: false,
   aodDimmed: false,
   armedCard: getCardById(settings.armedCardId),
@@ -587,7 +608,41 @@ function renderSettingsDrawer() {
   `;
 }
 
+function syncPresetURLAndIcon() {
+  const isNotesPreset =
+    state.screen === 'notes' ||
+    state.screen === 'noteEditor' ||
+    (settings.activeTrick === 'notes' && state.screen !== 'unlocked');
+
+  const urlScreen =
+    state.screen === 'call' || state.screen === 'cardReveal' ? 'lock' : state.screen;
+  const params = new URLSearchParams();
+  params.set('trick', settings.activeTrick);
+  params.set('screen', urlScreen);
+  const nextSearch = `?${params.toString()}`;
+  if (window.location.search !== nextSearch) {
+    try {
+      window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}`);
+    } catch {
+      // ignore history errors
+    }
+  }
+
+  const desiredTitle = isNotesPreset ? 'Notes' : 'VOID';
+  const desiredIcon = isNotesPreset ? './icon-notes.png' : './icon-void.png';
+  if (document.title !== desiredTitle) document.title = desiredTitle;
+  const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if (metaTitle && metaTitle.getAttribute('content') !== desiredTitle) {
+    metaTitle.setAttribute('content', desiredTitle);
+  }
+  const touchIcon = document.getElementById('appleTouchIcon');
+  if (touchIcon && touchIcon.getAttribute('href') !== desiredIcon) {
+    touchIcon.setAttribute('href', desiredIcon);
+  }
+}
+
 function render() {
+  syncPresetURLAndIcon();
   const blurred = state.screen === 'passcode' || state.screen === 'call' ? 'blurred' : '';
   let content = '';
   if (state.screen === 'lock') content = renderLockView();
