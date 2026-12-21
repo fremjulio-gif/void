@@ -290,9 +290,16 @@ function renderUnlockedView() {
   }
 
   const src = state.customHomeImage || './home.jpg';
+  const dayNum = new Date().getDate();
   return `
     <div class="home-screen custom-img" style="background-image: url('${src}')">
       <div class="home-relock-zone" id="homeRelockZone"></div>
+      ${
+        state.customHomeImage
+          ? ''
+          : `<button class="home-notes-hotspot" id="homeNotesIcon" type="button" aria-label="Notes"></button>
+             <div class="home-cal-day" aria-label="${dayNum}">${dayNum}</div>`
+      }
     </div>
   `;
 }
@@ -1048,6 +1055,16 @@ function bindEvents() {
       onOpenSettings: () => openSettings()
     });
   }
+
+  // Home screen: Notes icon opens Notes trick
+  document.getElementById('homeNotesIcon')?.addEventListener('click', () => {
+    unlockAudio();
+    state.screen = 'notes';
+    state.noteEditing = false;
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    render();
+  });
 
   // Home screen top-right corner: hold 550ms → Settings, double-tap → Lock
   const relockZone = document.getElementById('homeRelockZone');

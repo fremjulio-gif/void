@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v6';
+const CACHE_NAME = 'void-v7';
 const ASSETS = ['./', './index.html', './manifest.json', './wallpaper.jpg', './home.jpg'];
 
 self.addEventListener('install', (event) => {
