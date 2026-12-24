@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v13';
+const CACHE_NAME = 'void-v14';
 const ASSETS = [
   './',
   './index.html',

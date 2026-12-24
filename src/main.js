@@ -754,6 +754,7 @@ function openPasscodeScreen() {
 function triggerAirDrop() {
   unlockAudio();
   clearTimeout(state.backupTimer);
+  motionTrigger.stop();
   state.aodDimmed = false;
   state.screen = 'lock';
   state.airdropVisible = true;
@@ -766,6 +767,7 @@ function triggerCall() {
   clearTimeout(state.backupTimer);
   clearTimeout(state.callDelayTimer);
   clearInterval(state.callTimerId);
+  motionTrigger.stop();
   stopPhoneLineAmbience();
   state.aodDimmed = false;
   state.airdropVisible = false;
@@ -800,6 +802,7 @@ function triggerNoteCorrection() {
   if (state.noteCorrecting || state.noteCorrected) return;
   const field = document.getElementById('noteEditorField');
   if (!field) return;
+  motionTrigger.stop();
 
   const currentText = field.innerText || state.liveNoteText;
   const mention = findLastCardMention(currentText);
@@ -1078,16 +1081,15 @@ function bindEvents() {
     }
   });
 
-  // AirDrop buttons
+  // AirDrop buttons (one-shot: never re-arms automatically on stray table knocks)
   document.getElementById('airdropDecline')?.addEventListener('click', () => {
+    motionTrigger.stop();
     state.airdropVisible = false;
     render();
-    if (settings.activeTrick === 'airdrop') {
-      motionTrigger.start();
-    }
   });
   document.getElementById('airdropAccept')?.addEventListener('click', () => {
     unlockAudio();
+    motionTrigger.stop();
     MotionTriggerEngine.requestPermissionIfNeeded();
     state.airdropVisible = false;
     state.screen = 'cardReveal';
@@ -1199,6 +1201,9 @@ function bindEvents() {
       initialFlipped: (settings.cardStartSide || 'back') === 'back',
       gravityEnabled: settings.cardGravity !== false,
       onExitToLock: () => {
+        motionTrigger.stop();
+        clearPendingTimers();
+        state.airdropVisible = false;
         state.screen = 'lock';
         render();
       },
