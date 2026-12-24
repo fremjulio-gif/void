@@ -21,6 +21,12 @@ export function unlockAudio() {
   }
 }
 
+export function suspendAudio() {
+  if (audioCtx && audioCtx.state === 'running') {
+    audioCtx.suspend().catch(() => {});
+  }
+}
+
 export function playAirDropChime() {
   const ctx = getCtx();
   if (!ctx) return;

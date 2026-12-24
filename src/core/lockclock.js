@@ -1,17 +1,21 @@
 /**
- * Solid bold white iOS 26 lock-screen clock matching IMG_1492.PNG
- * Measured on iPhone 13 mini (375×812pt): x 61→311pt (250pt wide), y 107→198pt (91pt tall)
+ * Solid bold white iOS 26 lock-screen clock matching IMG_1492.PNG.
+ * Memoized by (text, viewport width, DPR) to avoid redundant canvas redraws on battery.
  */
 
 const BASE_W = 375;
 
 export function drawLockClock(canvas, text) {
-  if (!canvas) return;
+  if (!canvas || document.hidden) return;
   const vw = Math.min(window.innerWidth || BASE_W, 430);
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const cacheKey = `${text}|${vw}|${dpr}`;
+  if (canvas.dataset.clockKey === cacheKey) return;
+  canvas.dataset.clockKey = cacheKey;
+
   const k = vw / BASE_W;
   const boxW = 290 * k;
   const boxH = 96 * k;
-  const dpr = Math.min(window.devicePixelRatio || 1, 3);
 
   canvas.style.width = `${boxW}px`;
   canvas.style.height = `${boxH}px`;
@@ -21,6 +25,7 @@ export function drawLockClock(canvas, text) {
   canvas.height = H;
 
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
   ctx.clearRect(0, 0, W, H);
 
   const fontSize = Math.round(98 * k * dpr);

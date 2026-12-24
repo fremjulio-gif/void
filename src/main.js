@@ -23,8 +23,10 @@ import {
   startRingtone,
   stopPhoneLineAmbience,
   stopRingtone,
+  suspendAudio,
   unlockAudio
 } from './core/audio.js';
+import { PowerLifecycle } from './core/power.js';
 import {
   ICON_AIRDROP,
   ICON_CAMERA,
@@ -177,6 +179,7 @@ const motionTrigger = new MotionTriggerEngine({
   onStatusChange: (stage) => {
     state.motionStatus = stage;
     updateArmDot();
+    syncWakeLock();
     const btn = document.getElementById('btnToggleMotion');
     const lbl = document.getElementById('motionStageLabel');
     if (btn) {
@@ -727,6 +730,30 @@ function syncPresetURLAndIcon() {
   }
 }
 
+const power = new PowerLifecycle({
+  onResume: () => {
+    refreshLockClock();
+    // Silently re-arm motion sensor if it was armed before switching apps
+    if (state.motionStatus === 'armed' && !motionTrigger.running) {
+      motionTrigger.start();
+    }
+    syncWakeLock();
+  },
+  onPause: () => {
+    suspendAudio();
+  }
+});
+
+function syncWakeLock() {
+  const keepAwake =
+    state.motionStatus === 'armed' ||
+    state.aodDimmed ||
+    state.screen === 'cardReveal' ||
+    state.screen === 'call' ||
+    state.screen === 'noteEditor';
+  power.setWakeLock(keepAwake);
+}
+
 let cleanupCardReveal = null;
 
 function render() {
@@ -735,6 +762,7 @@ function render() {
     cleanupCardReveal = null;
   }
   syncPresetURLAndIcon();
+  syncWakeLock();
   const blurred = state.screen === 'passcode' || state.screen === 'call' ? 'blurred' : '';
   let content = '';
   if (state.screen === 'lock') content = renderLockView();

@@ -195,26 +195,30 @@ export function renderCardSVG(card) {
 }
 
 /**
- * High-fidelity Bicycle card loader (offline WebP + optional user PNG override + SVG fallback).
+ * Zero-bloat card renderer: mounts ONLY a single hardware-decoded WebP <img>.
+ * Inline SVG fallback is injected lazily on error so zero unused SVG nodes pollute DOM/VRAM.
  */
+if (typeof window !== 'undefined') {
+  window.__voidCardFallback = (imgEl, id, isBack) => {
+    const parent = imgEl?.parentElement;
+    if (!parent) return;
+    imgEl.remove();
+    parent.innerHTML = isBack ? renderCardBackSVG(id) : renderCardSVG(id);
+  };
+}
+
 export function renderCardFaceHTML(card) {
   const c = typeof card === 'string' ? getCardById(card) : card;
   return `
     <div class="card-art-layer">
-      ${renderCardSVG(c)}
       <img
         class="card-photo-override card-face-crop"
         src="./cards/${c.id}.webp"
         alt="${c.label}"
+        decoding="async"
+        fetchpriority="high"
         draggable="false"
-        onerror="this.remove()"
-      />
-      <img
-        class="card-photo-override"
-        src="./cards/${c.id}.png"
-        alt=""
-        draggable="false"
-        onerror="this.remove()"
+        onerror="window.__voidCardFallback && window.__voidCardFallback(this,'${c.id}',false)"
       />
     </div>
   `.trim();
@@ -224,20 +228,14 @@ export function renderCardBackHTML(colorMode = 'red') {
   const mode = colorMode === 'blue' ? 'blue' : 'red';
   return `
     <div class="card-art-layer">
-      ${renderCardBackSVG(mode)}
       <img
         class="card-photo-override"
         src="./cards/back_${mode}.webp"
         alt="Dos Bicycle ${mode === 'blue' ? 'bleu' : 'rouge'}"
+        decoding="async"
+        fetchpriority="high"
         draggable="false"
-        onerror="this.remove()"
-      />
-      <img
-        class="card-photo-override"
-        src="./cards/back_${mode}.png"
-        alt=""
-        draggable="false"
-        onerror="this.remove()"
+        onerror="window.__voidCardFallback && window.__voidCardFallback(this,'${mode}',true)"
       />
     </div>
   `.trim();
