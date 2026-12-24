@@ -4,6 +4,7 @@ import {
   SUITS,
   cardWithArticle,
   getCardById,
+  renderCardBackHTML,
   renderCardFaceHTML
 } from './core/cards.js';
 import {
@@ -227,7 +228,21 @@ function renderAirDropCard() {
   if (!state.airdropVisible) return '';
   const card = state.armedCard;
   const sender = settings.senderName || 'Inconnu';
-  const thumb = settings.airdropThumbMode === 'doc' ? ICON_DOC_FILE : renderCardFaceHTML(card);
+  const mode = settings.airdropThumbMode || 'blur';
+
+  let subtitle = `${escapeHTML(sender)} souhaite partager une photo`;
+  let thumbClass = 'is-blurred';
+  let thumb = renderCardBackHTML(settings.cardBackColor || 'red');
+
+  if (mode === 'doc') {
+    subtitle = `${escapeHTML(sender)} souhaite partager « IMG_4821.JPG »`;
+    thumbClass = 'is-doc';
+    thumb = ICON_DOC_FILE;
+  } else if (mode === 'card') {
+    subtitle = `${escapeHTML(sender)} souhaite partager une photo`;
+    thumbClass = '';
+    thumb = renderCardFaceHTML(card);
+  }
 
   return `
     <div class="airdrop-card" id="airdropCard">
@@ -238,9 +253,9 @@ function renderAirDropCard() {
         </div>
         <div class="airdrop-copy">
           <div class="airdrop-title">AirDrop</div>
-          <div class="airdrop-sub">${escapeHTML(sender)} souhaite partager « ${escapeHTML(card.fileName)} »</div>
+          <div class="airdrop-sub">${subtitle}</div>
         </div>
-        <div class="airdrop-thumb ${settings.airdropThumbMode === 'doc' ? 'is-doc' : ''}">${thumb}</div>
+        <div class="airdrop-thumb ${thumbClass}">${thumb}</div>
       </div>
       <div class="airdrop-actions">
         <button class="airdrop-btn" id="airdropDecline" type="button">Refuser</button>
@@ -365,7 +380,7 @@ function renderCardRevealView() {
   return renderCardRevealStage({
     card: state.armedCard,
     backColor: settings.cardBackColor || 'red',
-    startSide: settings.cardStartSide || 'front',
+    startSide: settings.cardStartSide || 'back',
     scalePct: settings.cardScalePct || 100,
     homeIndicatorHTML
   });
@@ -417,9 +432,13 @@ function renderCardPickerHTML() {
     <div class="s-row s-row-inline">
       <label>Carte plein écran</label>
       <select class="s-select s-w-md" id="sCardStartSide">
+        <option value="back" ${settings.cardStartSide === 'back' ? 'selected' : ''}>Dos d'abord (tap = révèle + gravité)</option>
         <option value="front" ${settings.cardStartSide === 'front' ? 'selected' : ''}>Face d'abord</option>
-        <option value="back" ${settings.cardStartSide === 'back' ? 'selected' : ''}>Dos d'abord (tap = flip)</option>
       </select>
+    </div>
+    <div class="s-row s-row-inline">
+      <label>Gravité dans l'écran</label>
+      <input type="checkbox" id="sCardGravity" ${settings.cardGravity !== false ? 'checked' : ''} />
     </div>
     <div class="s-row">
       <label>Taille carte (${settings.cardScalePct || 100}% — ratio poker 63×88)</label>
@@ -488,8 +507,9 @@ function renderTrickSpecificSettings() {
       <div class="s-row s-row-inline">
         <label>Miniature à droite</label>
         <select class="s-select s-w-md" id="sAirDropThumb">
-          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte Bicycle</option>
-          <option value="doc" ${settings.airdropThumbMode === 'doc' ? 'selected' : ''}>Icône document PNG</option>
+          <option value="blur" ${settings.airdropThumbMode === 'blur' ? 'selected' : ''}>Floutée sombre (zéro spoil)</option>
+          <option value="doc" ${settings.airdropThumbMode === 'doc' ? 'selected' : ''}>Icône IMG_4821.JPG</option>
+          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte visible</option>
         </select>
       </div>
       <div class="s-row">
@@ -677,7 +697,13 @@ function syncPresetURLAndIcon() {
   }
 }
 
+let cleanupCardReveal = null;
+
 function render() {
+  if (cleanupCardReveal) {
+    cleanupCardReveal();
+    cleanupCardReveal = null;
+  }
   syncPresetURLAndIcon();
   const blurred = state.screen === 'passcode' || state.screen === 'call' ? 'blurred' : '';
   let content = '';
@@ -1061,6 +1087,8 @@ function bindEvents() {
     }
   });
   document.getElementById('airdropAccept')?.addEventListener('click', () => {
+    unlockAudio();
+    MotionTriggerEngine.requestPermissionIfNeeded();
     state.airdropVisible = false;
     state.screen = 'cardReveal';
     render();
@@ -1165,10 +1193,11 @@ function bindEvents() {
     }
   });
 
-  // Tactile Bicycle Card Reveal (3D flip + free-direction pull-out illusion)
+  // Tactile Bicycle Card Reveal (3-act: Back -> Tap flip + Live Gravity -> Drag & Pull-out)
   if (state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card')) {
-    bindCardReveal({
-      initialFlipped: settings.cardStartSide === 'back',
+    cleanupCardReveal = bindCardReveal({
+      initialFlipped: (settings.cardStartSide || 'back') === 'back',
+      gravityEnabled: settings.cardGravity !== false,
       onExitToLock: () => {
         state.screen = 'lock';
         render();
@@ -1473,6 +1502,10 @@ function bindEvents() {
   });
   document.getElementById('sCardStartSide')?.addEventListener('change', (e) => {
     settings.cardStartSide = e.target.value;
+    saveSettings(settings);
+  });
+  document.getElementById('sCardGravity')?.addEventListener('change', (e) => {
+    settings.cardGravity = e.target.checked;
     saveSettings(settings);
   });
   document.getElementById('sCardScale')?.addEventListener('input', (e) => {

@@ -464,6 +464,29 @@ body {
   border-radius: 0;
 }
 
+/* 100% realistic dark blurred iOS AirDrop pre-accept thumbnail (zero spoil) */
+.airdrop-thumb.is-blurred {
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  position: relative;
+}
+
+.airdrop-thumb.is-blurred .card-art-layer {
+  filter: blur(11px) brightness(0.36) saturate(0.7);
+  transform: scale(1.35);
+}
+
+.airdrop-thumb.is-blurred::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.35));
+}
+
 .airdrop-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'void_magic_settings_v4';
+const STORAGE_KEY = 'void_magic_settings_v5';
 const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
@@ -9,7 +9,8 @@ export const DEFAULT_SETTINGS = {
 
   // Card appearance (Bicycle Poker 63×88 mm)
   cardBackColor: 'red', // 'red' | 'blue'
-  cardStartSide: 'front', // 'front' | 'back'
+  cardStartSide: 'back', // 'back' (zéro spoil -> 1 tap révèle + gravité) | 'front'
+  cardGravity: true,
   cardScalePct: 100, // 80 - 115
 
   // Accelerometer tap-on-table trigger (0 microphone, 0 iOS orange dot)
@@ -17,7 +18,7 @@ export const DEFAULT_SETTINGS = {
 
   // Tour #8 — AirDrop Fantôme
   senderName: 'Inconnu',
-  airdropThumbMode: 'card', // 'card' | 'doc'
+  airdropThumbMode: 'blur', // 'blur' (zéro spoil sombre iOS) | 'doc' | 'card'
   backupDelaySec: 3,
 
   // Tour #9 — Le Code de Verrouillage
