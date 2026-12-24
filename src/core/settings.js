@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS = {
   cardBackColor: 'red', // 'red' | 'blue'
   cardStartSide: 'back', // 'back' (zéro spoil -> 1 tap révèle + gravité) | 'front'
   cardGravity: true,
+  cardShakeChange: true, // Secousse magique : fausse carte -> secoue -> vraie carte
+  decoyCardId: '3C', // 3 de Trèfle par défaut comme fausse carte avant secousse
   cardScalePct: 100, // 80 - 115
 
   // Accelerometer tap-on-table trigger (0 microphone, 0 iOS orange dot)

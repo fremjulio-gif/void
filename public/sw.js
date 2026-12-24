@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v14';
+const CACHE_NAME = 'void-v15';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './icon-notes.png',
   './icon-void.png',
   './cards/KH.webp',
+  './cards/3C.webp',
   './cards/back_red.webp',
   './cards/back_blue.webp'
 ];

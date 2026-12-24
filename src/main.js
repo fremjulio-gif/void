@@ -376,9 +376,19 @@ function renderUnlockedView() {
   `;
 }
 
+function getDecoyCard() {
+  const id = settings.decoyCardId || '3C';
+  if (id === state.armedCard.id) {
+    return getCardById(id === '3C' ? '7S' : '3C');
+  }
+  return getCardById(id);
+}
+
 function renderCardRevealView() {
   return renderCardRevealStage({
     card: state.armedCard,
+    decoyCard: getDecoyCard(),
+    shakeChange: Boolean(settings.cardShakeChange),
     backColor: settings.cardBackColor || 'red',
     startSide: settings.cardStartSide || 'back',
     scalePct: settings.cardScalePct || 100,
@@ -437,9 +447,29 @@ function renderCardPickerHTML() {
       </select>
     </div>
     <div class="s-row s-row-inline">
-      <label>Gravité dans l'écran</label>
+      <label>Gravité lourde dans l'écran</label>
       <input type="checkbox" id="sCardGravity" ${settings.cardGravity !== false ? 'checked' : ''} />
     </div>
+    <div class="s-row s-row-inline">
+      <label>Secousse magique (fausse → vraie)</label>
+      <input type="checkbox" id="sShakeChange" ${settings.cardShakeChange ? 'checked' : ''} />
+    </div>
+    ${
+      settings.cardShakeChange
+        ? `
+      <div class="s-row s-row-inline">
+        <label>Fausse carte avant secousse</label>
+        <select class="s-select s-w-md" id="sDecoyCard">
+          ${['3C', '7S', '4D', '9C', 'JS', '2D']
+            .map((id) => {
+              const c = getCardById(id);
+              return `<option value="${id}" ${settings.decoyCardId === id ? 'selected' : ''}>${c.label}</option>`;
+            })
+            .join('')}
+        </select>
+      </div>`
+        : ''
+    }
     <div class="s-row">
       <label>Taille carte (${settings.cardScalePct || 100}% — ratio poker 63×88)</label>
       <input class="s-range" type="range" min="80" max="115" step="1" id="sCardScale" value="${settings.cardScalePct || 100}" />
@@ -1195,9 +1225,12 @@ function bindEvents() {
     }
   });
 
-  // Tactile Bicycle Card Reveal (3-act: Back -> Tap flip + Live Gravity -> Drag & Pull-out)
+  // Tactile Bicycle Card Reveal (3-act: Back -> Tap flip + Heavy Gravity -> Shake-to-Change -> Drag & Pull-out)
   if (state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card')) {
     cleanupCardReveal = bindCardReveal({
+      realCard: state.armedCard,
+      decoyCard: getDecoyCard(),
+      shakeChange: Boolean(settings.cardShakeChange),
       initialFlipped: (settings.cardStartSide || 'back') === 'back',
       gravityEnabled: settings.cardGravity !== false,
       onExitToLock: () => {
@@ -1513,6 +1546,16 @@ function bindEvents() {
     settings.cardGravity = e.target.checked;
     saveSettings(settings);
   });
+  document.getElementById('sShakeChange')?.addEventListener('change', (e) => {
+    settings.cardShakeChange = e.target.checked;
+    saveSettings(settings);
+    render();
+  });
+  document.getElementById('sDecoyCard')?.addEventListener('change', (e) => {
+    settings.decoyCardId = e.target.value;
+    saveSettings(settings);
+    preloadActiveAssets();
+  });
   document.getElementById('sCardScale')?.addEventListener('input', (e) => {
     settings.cardScalePct = Number(e.target.value);
     saveSettings(settings);
@@ -1685,11 +1728,12 @@ function bindEvents() {
   });
 }
 
-// Preload home screenshot & armed Bicycle card assets for 0ms reveal
+// Preload home screenshot & armed + decoy Bicycle card assets for 0ms reveal & morph
 function preloadActiveAssets() {
   const urls = [
     state.customHomeImage || './home.jpg',
     `./cards/${state.armedCard.id}.webp`,
+    `./cards/${getDecoyCard().id}.webp`,
     `./cards/back_${settings.cardBackColor || 'red'}.webp`
   ];
   urls.forEach((src) => {
