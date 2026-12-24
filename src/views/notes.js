@@ -1,10 +1,15 @@
 import {
+  ICON_CHECKLIST,
   ICON_CHEVRON_LEFT,
   ICON_COMPOSE,
   ICON_ELLIPSIS,
   ICON_LOCK,
+  ICON_MARKUP,
   ICON_MIC,
-  ICON_SEARCH
+  ICON_PAPERCLIP,
+  ICON_SEARCH,
+  ICON_SHARE,
+  ICON_UNDO
 } from '../core/icons.js';
 
 const CARD_MENTION_RE =
@@ -48,13 +53,6 @@ export function splitNotePreview(text) {
     };
   }
   return { title: single, snippet: "Pas d'autre texte" };
-}
-
-function formatNoteTimestamp() {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `Aujourd'hui à ${hh}:${mm}`;
 }
 
 export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNoteText }) {
@@ -122,18 +120,28 @@ export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNote
   `;
 }
 
+/**
+ * Exact iOS 26 Note Editor chrome matching IMG_1494.PNG:
+ * - Top: circular Back (<), circular Undo, fused Liquid Glass pill (Share + •••)
+ * - Bottom: fused 3-tool Liquid Glass pill (Checklist, Paperclip, Markup) + circular Compose
+ */
 export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, liveNoteText, isEditing }) {
+  const hasText = Boolean(String(liveNoteText || '').trim());
   return `
     <div class="notes-screen note-editor-screen">
       ${statusBarHTML()}
-      <div class="notes-topbar">
-        <button class="notes-pill-btn" id="noteEditorBack" type="button" aria-label="Notes">${ICON_CHEVRON_LEFT}</button>
-        <div class="notes-editor-actions">
-          <button class="notes-pill-btn" id="noteMenuBtn" type="button" aria-label="Options">${ICON_ELLIPSIS}</button>
+      <div class="notes-topbar notes-editor-topbar">
+        <button class="notes-pill-btn notes-glass-circle" id="noteEditorBack" type="button" aria-label="Notes">${ICON_CHEVRON_LEFT}</button>
+        <div class="notes-editor-right">
+          <button class="notes-pill-btn notes-glass-circle" id="noteUndoBtn" type="button" aria-label="Annuler">${ICON_UNDO}</button>
+          <div class="notes-glass-capsule">
+            <button class="notes-capsule-btn ${hasText ? '' : 'is-dim'}" id="noteShareBtn" type="button" aria-label="Partager">${ICON_SHARE}</button>
+            <button class="notes-capsule-btn" id="noteMenuBtn" type="button" aria-label="Plus">${ICON_ELLIPSIS}</button>
+          </div>
           <button class="notes-done-btn ${isEditing ? '' : 'hidden'}" id="noteDoneBtn" type="button">OK</button>
         </div>
       </div>
-      <div class="note-timestamp">${formatNoteTimestamp()}</div>
+
       <div
         class="note-editor"
         id="noteEditorField"
@@ -142,6 +150,15 @@ export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, liveNot
         autocorrect="off"
         autocapitalize="sentences"
       >${escapeHTML(liveNoteText)}</div>
+
+      <div class="notes-editor-bottom">
+        <div class="notes-glass-capsule notes-tools-capsule">
+          <button class="notes-capsule-btn" id="noteToolChecklist" type="button" aria-label="Liste">${ICON_CHECKLIST}</button>
+          <button class="notes-capsule-btn" id="noteToolAttach" type="button" aria-label="Pièce jointe">${ICON_PAPERCLIP}</button>
+          <button class="notes-capsule-btn" id="noteToolMarkup" type="button" aria-label="Annoter">${ICON_MARKUP}</button>
+        </div>
+        <button class="notes-pill-btn notes-glass-circle ${hasText ? '' : 'is-dim'}" id="noteEditorNew" type="button" aria-label="Nouvelle note">${ICON_COMPOSE}</button>
+      </div>
       ${homeIndicatorHTML()}
     </div>
   `;

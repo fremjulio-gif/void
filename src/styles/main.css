@@ -26,16 +26,22 @@
   touch-action: manipulation;
 }
 
-html,
-body,
-#app {
+html {
   margin: 0;
   padding: 0;
-  position: fixed;
-  inset: 0;
   width: 100%;
   height: 100%;
-  height: 100dvh;
+  background: #000;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
   overflow: hidden;
   overscroll-behavior: none;
   background: #000;
@@ -45,8 +51,24 @@ body,
   -webkit-font-smoothing: antialiased;
 }
 
+#app {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
 .phone-shell {
-  position: relative;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   max-width: 430px;
@@ -228,22 +250,42 @@ body,
     rgba(20, 20, 24, 0.46) 70%
   );
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08),
     0 8px 24px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: transform 100ms ease-out, background 100ms ease-out;
+  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background 140ms ease-out;
 }
 
 .glass-circle-btn:active {
-  transform: scale(0.92);
-  background: rgba(255, 255, 255, 0.28);
+  transform: scale(0.88);
+  background: rgba(255, 255, 255, 0.3);
+  transition: transform 70ms ease-out, background 70ms ease-out;
+}
+
+.lock-notif-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.lock-notif-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  display: inline-block;
 }
 
 .glass-circle-btn.torch-on {
@@ -538,6 +580,11 @@ body,
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+/* Clip 1px vector outline so white Bicycle stock bleeds cleanly to rounded edges */
+.card-face-crop {
+  transform: scale(1.018);
 }
 
 .card-back {
@@ -1095,10 +1142,89 @@ body,
   height: 44px;
 }
 
-.notes-editor-actions {
+.notes-editor-topbar {
+  margin: 10px 0 12px;
+}
+
+.notes-editor-right {
   display: flex;
   align-items: center;
+  gap: 12px;
+}
+
+.notes-glass-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--glass-border);
+  background: rgba(28, 28, 32, 0.72);
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1), background 120ms ease;
+}
+
+.notes-glass-circle:active {
+  transform: scale(0.88);
+  background: rgba(255, 255, 255, 0.24);
+  transition: transform 65ms ease-out;
+}
+
+.notes-glass-circle.is-dim {
+  color: rgba(255, 255, 255, 0.34);
+}
+
+.notes-glass-capsule {
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: rgba(28, 28, 32, 0.72);
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 6px;
+  gap: 4px;
+}
+
+.notes-tools-capsule {
+  padding: 0 10px;
   gap: 10px;
+}
+
+.notes-capsule-btn {
+  width: 38px;
+  height: 36px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1), background 100ms ease;
+}
+
+.notes-capsule-btn:active {
+  transform: scale(0.88);
+  background: rgba(255, 255, 255, 0.16);
+  transition: transform 60ms ease-out;
+}
+
+.notes-capsule-btn.is-dim {
+  color: rgba(255, 255, 255, 0.32);
+}
+
+.notes-editor-bottom {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: calc(var(--safe-bottom) + 14px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 .note-done-btn {
@@ -1114,16 +1240,9 @@ body,
   display: none;
 }
 
-.note-timestamp {
-  text-align: center;
-  font-size: 12px;
-  color: #8e8e93;
-  margin-bottom: 12px;
-}
-
 .note-editor {
   flex: 1;
-  padding: 6px 4px;
+  padding: 8px 6px 86px;
   font-size: 19px;
   line-height: 1.5;
   color: #fff;
@@ -1549,24 +1668,101 @@ body,
   transition: transform 90ms ease-out, background 90ms ease-out;
 }
 
-.home-cal-day {
+/* Dynamic Calendar Icon overlay matching IMG_1493.PNG (Jeu. + 24) */
+.home-cal-overlay {
   position: absolute;
-  left: 6.4%;
-  top: 66.1%;
-  width: 15.8%;
-  height: 5.5%;
+  left: 6.0%;
+  top: 64.0%;
+  width: 16.5%;
+  height: 7.7%;
   background: #170e23;
-  color: rgba(226, 212, 232, 0.96);
+  border-radius: 10px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-size: 46px;
-  font-weight: 300;
-  letter-spacing: -0.04em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
   z-index: 55;
+}
+
+.home-cal-weekday {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(210, 198, 222, 0.9);
+  line-height: 1.1;
+  margin-bottom: 1px;
+}
+
+.home-cal-num {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+  color: rgba(232, 222, 240, 0.97);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dynamic Nantes Weather Widget overlay matching IMG_1493.PNG */
+.home-weather-overlay {
+  position: absolute;
+  left: 55.2%;
+  top: 31.8%;
+  width: 38.2%;
+  height: 17.6%;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #1a0e29 0%, #140c1d 55%, #1b0c23 100%);
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  z-index: 54;
+}
+
+.hw-city {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.96);
+  line-height: 1.1;
+}
+
+.hw-temp {
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.hw-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.hw-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 1px;
+}
+
+.hw-cond {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  line-height: 1.15;
+}
+
+.hw-hilo {
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 /* Status bar auto-hidden in iOS standalone PWA */
@@ -1600,11 +1796,11 @@ body,
 
 .lock-screen .lock-date {
   position: absolute;
-  top: 91px;
+  top: 84px;
   left: 0;
   right: 0;
   margin: 0;
-  font-size: 21.5px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -0.01em;
   text-align: center;
@@ -1612,20 +1808,22 @@ body,
 
 .lock-clock-canvas {
   position: absolute;
-  top: 126px;
+  top: 108px;
   left: 50%;
   transform: translateX(-50%);
   display: block;
   pointer-events: none;
 }
 
-/* Home screen = real screenshot, iOS unlock zoom-in */
+/* Home screen = real screenshot, full edge-to-edge bleed + iOS unlock zoom-in */
 .home-screen.custom-img {
   position: absolute;
   inset: 0;
-  height: auto;
-  background-size: 100% 100%;
-  animation: homeZoomIn 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
+  width: 100%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  animation: homeZoomIn 0.48s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes homeZoomIn {

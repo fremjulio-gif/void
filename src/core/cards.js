@@ -195,7 +195,7 @@ export function renderCardSVG(card) {
 }
 
 /**
- * Real PNG loader (public/cards/<ID>.png) with instant SVG fallback if file is absent.
+ * High-fidelity Bicycle card loader (offline WebP + optional user PNG override + SVG fallback).
  */
 export function renderCardFaceHTML(card) {
   const c = typeof card === 'string' ? getCardById(card) : card;
@@ -203,9 +203,16 @@ export function renderCardFaceHTML(card) {
     <div class="card-art-layer">
       ${renderCardSVG(c)}
       <img
+        class="card-photo-override card-face-crop"
+        src="./cards/${c.id}.webp"
+        alt="${c.label}"
+        draggable="false"
+        onerror="this.remove()"
+      />
+      <img
         class="card-photo-override"
         src="./cards/${c.id}.png"
-        alt="${c.label}"
+        alt=""
         draggable="false"
         onerror="this.remove()"
       />
@@ -220,8 +227,15 @@ export function renderCardBackHTML(colorMode = 'red') {
       ${renderCardBackSVG(mode)}
       <img
         class="card-photo-override"
-        src="./cards/back_${mode}.png"
+        src="./cards/back_${mode}.webp"
         alt="Dos Bicycle ${mode === 'blue' ? 'bleu' : 'rouge'}"
+        draggable="false"
+        onerror="this.remove()"
+      />
+      <img
+        class="card-photo-override"
+        src="./cards/back_${mode}.png"
+        alt=""
         draggable="false"
         onerror="this.remove()"
       />

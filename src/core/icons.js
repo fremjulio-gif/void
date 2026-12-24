@@ -110,3 +110,37 @@ export const ICON_COMPOSE = `<svg width="20" height="20" viewBox="0 0 24 24" fil
 export const ICON_LOCK = `<svg width="12" height="14" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
   <path d="M7 1a3.5 3.5 0 0 0-3.5 3.5V7H3a1.5 1.5 0 0 0-1.5 1.5v5A1.5 1.5 0 0 0 3 15h8a1.5 1.5 0 0 0 1.5-1.5v-5A1.5 1.5 0 0 0 11 7h-.5V4.5A3.5 3.5 0 0 0 7 1zm2 6H5V4.5a2 2 0 1 1 4 0V7z"/>
 </svg>`;
+
+// iOS 26 Note Editor Liquid Glass Chrome Icons (IMG_1494.PNG)
+export const ICON_UNDO = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M9 14L4 9l5-5"/>
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+</svg>`;
+
+export const ICON_SHARE = `<svg width="20" height="22" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M11 15V3"/>
+  <path d="M6.8 7.2L11 3l4.2 4.2"/>
+  <path d="M4.5 10.5H3.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1"/>
+</svg>`;
+
+export const ICON_CHECKLIST = `<svg width="24" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="5.5" cy="6" r="3.6" fill="currentColor" stroke="none"/>
+  <path d="M4 6l1.1 1.2L7.3 4.8" stroke="#000" stroke-width="1.7"/>
+  <line x1="12.5" y1="6" x2="23" y2="6"/>
+  <circle cx="5.5" cy="16" r="3.5"/>
+  <line x1="12.5" y1="16" x2="23" y2="16"/>
+</svg>`;
+
+export const ICON_PAPERCLIP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M21.2 11.4l-8.5 8.5a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.1-8.1"/>
+</svg>`;
+
+export const ICON_MARKUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="12" cy="12" r="9.5"/>
+  <path d="M8.5 19.8L10.6 9.5L12 6.8L13.4 9.5L15.5 19.8"/>
+  <line x1="10.2" y1="12.5" x2="13.8" y2="12.5"/>
+</svg>`;
+
+export const ICON_LOC_ARROW = `<svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+  <path d="M13 1L1 6.2l5.1 1.7L7.8 13 13 1z"/>
+</svg>`;

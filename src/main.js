@@ -28,8 +28,14 @@ import {
   ICON_AIRDROP,
   ICON_CAMERA,
   ICON_DOC_FILE,
+  ICON_LOC_ARROW,
   ICON_TORCH
 } from './core/icons.js';
+import {
+  loadCachedWeather,
+  refreshNantesWeather,
+  weatherGlyphSVG
+} from './core/weather.js';
 import { MotionTriggerEngine } from './core/motion-trigger.js';
 import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
@@ -103,6 +109,9 @@ const state = {
   noteCorrecting: false,
   noteCorrected: false,
   noteTimers: [],
+
+  // Weather (Nantes)
+  weather: loadCachedWeather(),
 
   // Delayed triggers / backups
   backupTimer: null,
@@ -241,6 +250,11 @@ function renderAirDropCard() {
   `;
 }
 
+function formatFrWeekdayShort() {
+  const days = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
+  return days[new Date().getDay()];
+}
+
 function renderLockView() {
   return `
     <div class="lock-screen ${state.aodDimmed ? 'is-aod' : ''}">
@@ -256,6 +270,11 @@ function renderLockView() {
         <button class="glass-circle-btn ${state.torchOn ? 'torch-on' : ''}" id="torchBtn" type="button" aria-label="Torche">
           ${ICON_TORCH}
         </button>
+        ${
+          !state.airdropVisible && !state.aodDimmed
+            ? `<div class="lock-notif-count"><span class="lock-notif-dot"></span>1 notification</div>`
+            : ''
+        }
         <button class="glass-circle-btn" id="cameraBtn" type="button" aria-label="Appareil photo">
           ${ICON_CAMERA}
         </button>
@@ -315,14 +334,28 @@ function renderUnlockedView() {
 
   const src = state.customHomeImage || './home.jpg';
   const dayNum = new Date().getDate();
+  const weekday = formatFrWeekdayShort();
+  const w = state.weather;
   return `
     <div class="home-screen custom-img" style="background-image: url('${src}')">
       <div class="home-relock-zone" id="homeRelockZone"></div>
       ${
         state.customHomeImage
           ? ''
-          : `<button class="home-notes-hotspot" id="homeNotesIcon" type="button" aria-label="Notes"></button>
-             <div class="home-cal-day" aria-label="${dayNum}">${dayNum}</div>`
+          : `<div class="home-weather-overlay" id="homeWeatherOverlay">
+               <div class="hw-city">${escapeHTML(w.city)} ${ICON_LOC_ARROW}</div>
+               <div class="hw-temp">${w.temp}°</div>
+               <div class="hw-bottom">
+                 <div class="hw-icon">${weatherGlyphSVG(w.icon)}</div>
+                 <div class="hw-cond">${escapeHTML(w.label)}</div>
+                 <div class="hw-hilo">↑ ${w.high}° &nbsp;↓ ${w.low}°</div>
+               </div>
+             </div>
+             <button class="home-notes-hotspot" id="homeNotesIcon" type="button" aria-label="Notes"></button>
+             <div class="home-cal-overlay" aria-label="${weekday} ${dayNum}">
+               <span class="home-cal-weekday">${weekday}</span>
+               <span class="home-cal-num">${dayNum}</span>
+             </div>`
       }
     </div>
   `;
@@ -1335,6 +1368,27 @@ function bindEvents() {
     render();
   });
 
+  document.getElementById('noteUndoBtn')?.addEventListener('click', () => {
+    clearPendingTimers();
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    state.liveNoteText = settings.noteText;
+    const f = document.getElementById('noteEditorField');
+    if (f) f.textContent = state.liveNoteText;
+  });
+
+  document.getElementById('noteEditorNew')?.addEventListener('click', () => {
+    clearPendingTimers();
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    state.liveNoteText = '';
+    const f = document.getElementById('noteEditorField');
+    if (f) {
+      f.textContent = '';
+      f.focus();
+    }
+  });
+
   const editorField = document.getElementById('noteEditorField');
   if (editorField) {
     editorField.addEventListener('focus', () => {
@@ -1348,6 +1402,9 @@ function bindEvents() {
     editorField.addEventListener('input', () => {
       state.liveNoteText = editorField.innerText;
       state.noteCorrected = false;
+      const has = Boolean(state.liveNoteText.trim());
+      document.getElementById('noteShareBtn')?.classList.toggle('is-dim', !has);
+      document.getElementById('noteEditorNew')?.classList.toggle('is-dim', !has);
     });
   }
   document.getElementById('noteDoneBtn')?.addEventListener('click', () => {
@@ -1590,9 +1647,25 @@ function bindEvents() {
   });
 }
 
-// Preload home screenshot to eliminate any flash on unlock
-const _preloadHome = new Image();
-_preloadHome.src = state.customHomeImage || './home.jpg';
+// Preload home screenshot & armed Bicycle card assets for 0ms reveal
+function preloadActiveAssets() {
+  const urls = [
+    state.customHomeImage || './home.jpg',
+    `./cards/${state.armedCard.id}.webp`,
+    `./cards/back_${settings.cardBackColor || 'red'}.webp`
+  ];
+  urls.forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+}
+preloadActiveAssets();
+
+// Silently refresh Nantes weather (Open-Meteo, cached 30 min, offline fallback)
+refreshNantesWeather((next) => {
+  state.weather = next;
+  if (state.screen === 'unlocked' && !state.customHomeImage) render();
+});
 
 setInterval(refreshLockClock, 10000);
 window.addEventListener('resize', refreshLockClock);

@@ -1,5 +1,16 @@
-const CACHE_NAME = 'void-v10';
-const ASSETS = ['./', './index.html', './manifest.json', './wallpaper.jpg', './home.jpg', './icon-notes.png', './icon-void.png'];
+const CACHE_NAME = 'void-v12';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './wallpaper.jpg',
+  './home.jpg',
+  './icon-notes.png',
+  './icon-void.png',
+  './cards/KH.webp',
+  './cards/back_red.webp',
+  './cards/back_blue.webp'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
