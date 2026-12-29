@@ -41,13 +41,6 @@ const PASSCODE_DIM = 0.58; // measured: code_screen capture vs lock capture
 
 const settings = loadSettings();
 
-// A home-screen icon added since the black status bar has empty storage on first launch
-let installKind = localStorage.getItem('void_install');
-if (!installKind) {
-  installKind = localStorage.getItem('void_magic_settings_v5') ? 'old' : 'new';
-  localStorage.setItem('void_install', installKind);
-}
-
 // Only the Notes home-screen shortcut and an explicit ?card= override the saved settings.
 // Any other ?trick= left in an older home-screen icon is ignored, so the menu choice sticks.
 const launch = new URLSearchParams(window.location.search);
@@ -130,13 +123,12 @@ function safeAreaTop() {
 }
 
 // With the black status bar the page is one status bar shorter than the phone and starts
-// under it. An icon still on the old translucent bar also reports a short page, but it
-// starts at the very top and keeps a top safe area.
+// under it. The height gap alone tells: the iPhone can still report a top safe area there.
 function fitStandaloneScreen() {
   if (!isStandalonePWA() || document.activeElement?.matches?.('input, textarea')) return;
   const root = document.documentElement;
   const gap = window.screen.height - window.innerHeight;
-  const outside = gap >= 20 && gap <= 70 && (safeAreaTop() === 0 || installKind === 'new');
+  const outside = gap >= 20 && gap <= 70;
   root.classList.toggle('status-outside', outside);
   root.style.setProperty('--status-out', outside ? `${gap}px` : '0px');
   root.style.setProperty('--screen-h', `${window.screen.height}px`);

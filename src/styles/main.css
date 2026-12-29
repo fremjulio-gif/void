@@ -1039,11 +1039,14 @@ body {
 
 /* ---------------------------------------------------------------- Home screen (IMG_1493) */
 
-/* Always the size of the phone screen, so the overlays stay on the screenshot */
+/* Always the size of the phone screen, so the overlays stay on the screenshot.
+   Anchored to the bottom so the dock is never cut off */
 .home-screen {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   height: var(--screen-h, 100%);
-  margin-top: calc(-1 * var(--status-out));
   background-color: #000;
   background-position: center;
   background-size: cover;
