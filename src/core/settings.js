@@ -2,6 +2,7 @@ const STORAGE_KEY = 'void_magic_settings_v5';
 const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
+  rev: 2,
   activeTrick: 'passcode', // 'airdrop' | 'passcode' | 'call' | 'notes'
   armedCardId: 'KH', // Roi de Cœur par défaut pour tous les tours
   showArmDot: false,
@@ -11,7 +12,7 @@ export const DEFAULT_SETTINGS = {
   cardBackColor: 'red', // 'red' | 'blue'
   cardStartSide: 'back', // 'back' (zéro spoil -> 1 tap révèle + gravité) | 'front'
   cardGravity: true,
-  cardShakeChange: true, // Secousse magique : fausse carte -> secoue -> vraie carte
+  cardShakeChange: false, // Secousse magique : fausse carte -> secoue -> vraie carte
   decoyCardId: '3C', // 3 de Trèfle par défaut comme fausse carte avant secousse
   cardScalePct: 100, // 80 - 115
 
@@ -52,7 +53,10 @@ export function loadSettings() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_SETTINGS };
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    const saved = JSON.parse(raw);
+    // Before rev 2 the shake trick was on without being asked for: the chosen card seemed ignored
+    if (!saved.rev) saved.cardShakeChange = false;
+    return { ...DEFAULT_SETTINGS, ...saved, rev: DEFAULT_SETTINGS.rev };
   } catch {
     return { ...DEFAULT_SETTINGS };
   }

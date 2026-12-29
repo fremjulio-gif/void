@@ -1,4 +1,5 @@
 import { cardWithArticle } from './cards.js';
+import { decodeSounds, importSound, playImported } from './sounds.js';
 
 let audioCtx = null;
 
@@ -15,7 +16,8 @@ function getCtx() {
 }
 
 export function unlockAudio() {
-  getCtx();
+  const ctx = getCtx();
+  if (ctx) decodeSounds(ctx);
   if ('speechSynthesis' in window) {
     window.speechSynthesis.getVoices();
   }
@@ -35,9 +37,27 @@ export function suspendAudio() {
   }
 }
 
+export function importSoundFile(key, file) {
+  const ctx = getCtx();
+  return ctx ? importSound(ctx, key, file) : Promise.reject(new Error('no audio'));
+}
+
+/** The settings' "listen" button: the imported sound, once. */
+let preview = null;
+export function previewSound(key) {
+  preview?.stop();
+  const ctx = getCtx();
+  preview = ctx ? playImported(ctx, key) : null;
+}
+export function stopPreview() {
+  preview?.stop();
+  preview = null;
+}
+
 export function playAirDropChime() {
   const ctx = getCtx();
   if (!ctx) return;
+  if (playImported(ctx, 'airdrop')) return;
   const now = ctx.currentTime;
   const notes = [880, 1174.66, 1567.98];
 
@@ -102,6 +122,33 @@ export function playKeyClick() {
   osc.stop(now + 0.035);
 }
 
+const TONES = {
+  1: [697, 1209], 2: [697, 1336], 3: [697, 1477],
+  4: [770, 1209], 5: [770, 1336], 6: [770, 1477],
+  7: [852, 1209], 8: [852, 1336], 9: [852, 1477],
+  '*': [941, 1209], 0: [941, 1336], '#': [941, 1477]
+};
+
+/** The two notes of a telephone key, the standard every phone uses. */
+export function playDialTone(key) {
+  const ctx = getCtx();
+  if (!ctx || !TONES[key]) return;
+  const now = ctx.currentTime;
+  TONES[key].forEach((freq) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.07, now + 0.008);
+    gain.gain.setValueAtTime(0.07, now + 0.14);
+    gain.gain.linearRampToValueAtTime(0.0001, now + 0.16);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  });
+}
+
 export function playDeleteClick() {
   const ctx = getCtx();
   if (!ctx) return;
@@ -120,9 +167,13 @@ export function playDeleteClick() {
 }
 
 let ringInterval = null;
+let ringSource = null;
 
 export function startRingtone() {
   stopRingtone();
+  const audio = getCtx();
+  ringSource = audio ? playImported(audio, 'ring', { loop: true }) : null;
+  if (ringSource) return;
   const playBurst = () => {
     const ctx = getCtx();
     if (!ctx) return;
@@ -154,6 +205,8 @@ export function startRingtone() {
 }
 
 export function stopRingtone() {
+  ringSource?.stop();
+  ringSource = null;
   if (ringInterval) {
     clearInterval(ringInterval);
     ringInterval = null;

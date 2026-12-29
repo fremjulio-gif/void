@@ -3,9 +3,11 @@
  * words. Tapping a line starts it at once; its ⓘ holds that line's own settings.
  */
 import './../styles/menu.css';
-import { RANKS, SUITS, getCardById } from '../core/cards.js';
+import { RANKS, SUITS, cardWithArticle, getCardById } from '../core/cards.js';
+import { importSoundFile, previewSound, stopPreview } from '../core/audio.js';
+import { removeSound, soundName } from '../core/sounds.js';
 import { ICON_CHEVRON_LEFT } from '../core/icons.js';
-import { escapeHTML } from './notes.js';
+import { escapeHTML, findLastCardMention } from './notes.js';
 
 // [settings.activeTrick, name, what shows up on screen, has its own settings]
 const MODES = [
@@ -24,7 +26,7 @@ const PAGES = {
   notes: { title: 'Notes', parent: 'main' },
   image: { title: 'Image', parent: 'main' },
   advanced: { title: 'Autres réglages', parent: 'main' },
-  decoy: { title: 'Avant la secousse', parent: 'advanced' },
+  decoy: { title: 'Montrée d’abord', parent: 'image' },
   voice: { title: 'Phrase dite', parent: 'call' },
   model: { title: 'Texte de la note', parent: 'notes' }
 };
@@ -119,9 +121,48 @@ export function createMenu(layer, api) {
 
   const torchHint = 'Un appui long sur la torche lance après ce délai, sans toucher la table.';
 
+  let soundError = '';
+
+  // A sound of the magician's own, kept on the phone
+  const soundGroup = (key, label) => {
+    const name = soundName(key);
+    const shown = name.replace(/\.[^.]+$/, '');
+    return group(
+      '',
+      [
+        `<label class="ms-row ms-link"><span>${label}</span><span class="ms-value">${name ? escapeHTML(shown) : 'Imité'}<i class="ms-chevron"></i></span><input type="file" accept="audio/*,.m4a,.m4r,.mp3,.wav,.caf" data-file="sound" data-key="${key}" hidden /></label>`,
+        ...(name ? [action('Écouter', 'play-sound', `data-key="${key}"`), action('Retirer ce son', 'clear-sound', `data-key="${key}"`)] : [])
+      ],
+      soundError || 'Importe le son depuis l’app Fichiers. Il reste sur ce téléphone.'
+    );
+  };
+
+  // The note is corrected to the chosen card: if it names that card already, nothing would change
+  function sameCardInNote() {
+    const mention = findLastCardMention(settings.noteText);
+    const chosen = cardWithArticle(getCardById(settings.armedCardId)).toLowerCase();
+    return Boolean(mention) && chosen.endsWith(mention.text.toLowerCase().replace(/^(le|la|l['’])\s*/, ''));
+  }
+
   const pages = {
     main: mainPage,
-    image: () => cardPage('armedCardId'),
+    image: () => {
+      const card = getCardById(settings.armedCardId);
+      const decoy = getCardById(settings.decoyCardId === card.id ? (card.id === '3C' ? '7S' : '3C') : settings.decoyCardId);
+      return (
+        cardPage('armedCardId') +
+        group(
+          'Secousse',
+          [
+            row('Montrer d’abord une autre carte', toggle('cardShakeChange', settings.cardShakeChange)),
+            ...(settings.cardShakeChange ? [link('Cette autre carte', 'decoy', shortName(decoy))] : [])
+          ],
+          settings.cardShakeChange
+            ? `On voit d’abord ${cardWithArticle(decoy)}, puis ${cardWithArticle(card)} quand tu secoues le téléphone.`
+            : `On voit directement ${cardWithArticle(card)}.`
+        )
+      );
+    },
     decoy: () => cardPage('decoyCardId'),
 
     passcode: () =>
@@ -148,7 +189,7 @@ export function createMenu(layer, api) {
           row('Délai avec la torche', select('backupDelaySec', DELAYS, settings.backupDelaySec))
         ],
         torchHint
-      ) + tryWithoutSensor('airdrop') + startButton('airdrop'),
+      ) + soundGroup('airdrop', 'Son de réception') + tryWithoutSensor('airdrop') + startButton('airdrop'),
 
     call: () =>
       group(
@@ -161,7 +202,7 @@ export function createMenu(layer, api) {
           link('Phrase dite au téléphone', 'voice')
         ],
         torchHint
-      ) + tryWithoutSensor('call') + startButton('call'),
+      ) + soundGroup('ring', 'Sonnerie') + tryWithoutSensor('call') + startButton('call'),
 
     notes: () =>
       group(
@@ -171,7 +212,9 @@ export function createMenu(layer, api) {
           row('Délai avec •••', select('noteDelaySec', [1, 2, 3, 5, 8], settings.noteDelaySec)),
           link('Texte de la note', 'model')
         ],
-        'Un appui sur ••• dans la note la change après ce délai, sans toucher la table.'
+        sameCardInNote()
+          ? `La note cite déjà ${cardWithArticle(getCardById(settings.armedCardId))} : la correction ne se verrait pas. Change le texte ou l’image.`
+          : 'Un appui sur ••• dans la note la change après ce délai, sans toucher la table.'
       ) + tryWithoutSensor('notes') + startButton('notes'),
 
     advanced: () =>
@@ -181,11 +224,9 @@ export function createMenu(layer, api) {
           row('Dos', segmented('cardBackColor', [['red', 'Rouge'], ['blue', 'Bleu']], settings.cardBackColor)),
           range('Taille', 'cardScalePct', [80, 115, 1], settings.cardScalePct, `<span class="ms-value" data-out="cardScalePct">${settings.cardScalePct} %</span>`),
           row('Montrer le dos d’abord', toggle('cardStartSide', settings.cardStartSide === 'back')),
-          row('Glisse quand on incline', toggle('cardGravity', settings.cardGravity)),
-          row('Change quand on secoue', toggle('cardShakeChange', settings.cardShakeChange)),
-          ...(settings.cardShakeChange ? [link('Avant la secousse', 'decoy', shortName(getCardById(settings.decoyCardId)))] : [])
+          row('Glisse quand on incline', toggle('cardGravity', settings.cardGravity))
         ],
-        'La secousse demande aussi « Glisse quand on incline ». Pour « As », seuls « Dos » et « Taille » comptent.'
+        'Pour « As », seuls « Dos » et « Taille » comptent.'
       ) +
       group('Capteur', [
         row('Capteur de tape actif', toggle('motion', api.motionArmed())),
@@ -219,6 +260,8 @@ export function createMenu(layer, api) {
 
   function goTo(next, back = false) {
     page = next;
+    soundError = '';
+    stopPreview();
     const scroller = root.querySelector('.ms-scroll');
     paint();
     scroller.scrollTop = 0;
@@ -264,6 +307,11 @@ export function createMenu(layer, api) {
     } else if (act === 'reset-code') {
       api.resetCode();
       paint();
+    } else if (act === 'play-sound') {
+      previewSound(el.dataset.key);
+    } else if (act === 'clear-sound') {
+      stopPreview();
+      removeSound(el.dataset.key).finally(paint);
     } else if (act === 'clear-home') {
       api.setHomeImage('');
       paint();
@@ -318,6 +366,13 @@ export function createMenu(layer, api) {
         paint();
       };
       reader.readAsDataURL(el.files[0]);
+    } else if (el.dataset.file === 'sound' && el.files?.[0]) {
+      soundError = '';
+      importSoundFile(el.dataset.key, el.files[0])
+        .catch(() => {
+          soundError = 'Ce fichier n’a pas pu être lu : essaie un fichier .m4a, .mp3 ou .wav.';
+        })
+        .finally(paint);
     }
   }
 
@@ -345,6 +400,7 @@ export function createMenu(layer, api) {
 
   function close(then) {
     if (!root) return;
+    stopPreview();
     const leaving = root;
     root = null;
     leaving.style.pointerEvents = 'none';

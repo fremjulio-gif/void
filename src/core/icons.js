@@ -5,12 +5,14 @@ export const ICON_FACEID_LOCK = `<svg width="15" height="22" viewBox="0 0 16 23"
   <rect x="0.5" y="9.6" width="15" height="12.6" rx="3" fill="currentColor"/>
 </svg>`;
 
-export const ICON_TORCH = `<svg width="21" height="26" viewBox="0 0 20 26" fill="currentColor" aria-hidden="true">
-  <path d="M4.5 1.5C4.5 0.95 4.95 0.5 5.5 0.5h9c.55 0 1 .45 1 1v2.2c0 .3-.13.58-.36.78L13 6.6v15.9a2.5 2.5 0 0 1-2.5 2.5h-1A2.5 2.5 0 0 1 7 22.5V6.6L4.86 4.48a1.1 1.1 0 0 1-.36-.78V1.5zm1.5 1v.95h8V2.5H6zm4 8.2a1.75 1.75 0 0 0-1.75 1.75v3.1a1.75 1.75 0 1 0 3.5 0v-3.1A1.75 1.75 0 0 0 10 10.7zm0 1.45a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5z"/>
+// Traced on the real lock screen
+export const ICON_TORCH = `<svg width="13.4" height="32" viewBox="0 0 160 384" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+  <path d="M22 0h116q22 0 22 22v18H0V22Q0 0 22 0z"/>
+  <path d="M0 58h160v30c0 16-10 24-18 36-10 14-14 22-14 36v200q0 24-24 24H56q-24 0-24-24V160c0-14-4-22-14-36C10 112 0 104 0 88zM80.5 148c-15.500 0-28.5 13-28.5 28.5v51c0 15.500 13 28.5 28.5 28.5s28.5-13 28.5-28.5v-51c0-15.500-13-28.5-28.5-28.5zM80 209a20 20 0 1 1 0 40a20 20 0 1 1 0-40z"/>
 </svg>`;
 
-export const ICON_CAMERA = `<svg width="25" height="21" viewBox="0 0 26 22" fill="currentColor" aria-hidden="true">
-  <path d="M9.4 2.2c.35-.45.9-.7 1.48-.7h4.24c.58 0 1.13.25 1.48.7L18 4h3.5A3.5 3.5 0 0 1 25 7.5v10a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 1 17.5v-10A3.5 3.5 0 0 1 4.5 4H8l1.4-1.8zM13 8a4.7 4.7 0 1 0 0 9.4A4.7 4.7 0 0 0 13 8zm0 1.8a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8zm7.6-2.3a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z"/>
+export const ICON_CAMERA = `<svg width="30.8" height="25.8" viewBox="0 0 26 22" fill="currentColor" fill-rule="evenodd" aria-hidden="true">
+  <path d="M9.4 2.2c.35-.45.9-.7 1.48-.7h4.24c.58 0 1.13.25 1.48.7L18 4h3.5A3.5 3.5 0 0 1 25 7.5v10a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 1 17.5v-10A3.5 3.5 0 0 1 4.5 4H8zM13 6.950a5.250 5.250 0 1 0 0 10.500a5.250 5.250 0 1 0 0-10.500zM13 8.750a3.450 3.450 0 1 1 0 6.900a3.450 3.450 0 1 1 0-6.900zM21.200 6.850a1.270 1.270 0 1 0 0 2.540a1.270 1.270 0 1 0 0-2.540z"/>
 </svg>`;
 
 export const ICON_AIRDROP = (() => {
@@ -92,31 +94,30 @@ export const ICON_ALARM = `<svg width="22" height="22" viewBox="0 0 24 24" fill=
   <line x1="19.5" y1="4.8" x2="16.5" y2="2.6"/>
 </svg>`;
 
-export const ICON_CHEVRON_LEFT = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <polyline points="12.8 4.2 6.8 10 12.8 15.8"/>
+export const ICON_CHEVRON_LEFT = `<svg width="12" height="21" viewBox="0 0 12 21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="3">
+  <path d="M10.4 1.6L1.7 10.5l8.7 8.9"/>
 </svg>`;
 
-export const ICON_ELLIPSIS = `<svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-  <circle cx="4.5" cy="10" r="1.75"/>
-  <circle cx="10" cy="10" r="1.75"/>
-  <circle cx="15.5" cy="10" r="1.75"/>
+export const ICON_ELLIPSIS = `<svg width="22" height="4.7" viewBox="0 0 22 4.7" fill="currentColor" aria-hidden="true">
+  <circle cx="2.35" cy="2.35" r="2.35"/>
+  <circle cx="11" cy="2.35" r="2.35"/>
+  <circle cx="19.65" cy="2.35" r="2.35"/>
 </svg>`;
 
-export const ICON_SEARCH = `<svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-  <circle cx="8.8" cy="8.8" r="5.8"/>
-  <line x1="13.2" y1="13.2" x2="17.5" y2="17.5"/>
+export const ICON_SEARCH = `<svg width="18.5" height="18.5" viewBox="23 30 222 222" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="114" cy="121" r="79" stroke-width="24"/>
+  <path d="M176 183l52 52" stroke-width="32"/>
 </svg>`;
 
-export const ICON_MIC = `<svg width="16" height="18" viewBox="0 0 20 22" fill="currentColor" aria-hidden="true">
-  <rect x="6.5" y="1.5" width="7" height="11.5" rx="3.5"/>
-  <path d="M4 10.5a6 6 0 0 0 12 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="10" y1="16.5" x2="10" y2="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-  <line x1="6.8" y1="20" x2="13.2" y2="20" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+export const ICON_MIC = `<svg width="13.6" height="20.2" viewBox="28 22 164 242" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="20">
+  <rect x="77" y="32" width="66" height="136" rx="33"/>
+  <path d="M42 112c0 58 29 92 68 92s68-34 68-92M110 204v48M58 253h104"/>
 </svg>`;
 
-export const ICON_COMPOSE = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M11 4H6a2.5 2.5 0 0 0-2.5 2.5v11.5A2.5 2.5 0 0 0 6 20.5h11.5A2.5 2.5 0 0 0 20 18v-5"/>
-  <path d="M18.4 3.6a2.1 2.1 0 0 1 3 3L12.1 15.9 8.2 17l1.1-3.9L18.4 3.6z"/>
+export const ICON_COMPOSE = `<svg width="24.3" height="23.7" viewBox="17 27 292 285" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="24">
+  <path d="M212 69H84c-30 0-55 25-55 55v121c0 30 25 55 55 55h128c30 0 55-25 55-55V118"/>
+  <path d="M116 213l15-37 116-114 21 21-116 115z" fill="currentColor" stroke-width="8"/>
+  <path d="M262 46l9-9c6-6 16-6 22 0s6 16 0 22l-9 9z" fill="currentColor" stroke-width="6"/>
 </svg>`;
 
 export const ICON_LOCK = `<svg width="12" height="14" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true">
@@ -124,36 +125,33 @@ export const ICON_LOCK = `<svg width="12" height="14" viewBox="0 0 14 16" fill="
 </svg>`;
 
 // iOS 26 Note Editor Liquid Glass Chrome Icons (IMG_1494.PNG)
-export const ICON_UNDO = `<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M9 14L4 9l5-5"/>
-  <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>
+export const ICON_UNDO = `<svg width="23.6" height="22.5" viewBox="14 10 283 270" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="28">
+  <path d="M112 25L29 107l83 83M31 108h162c51 0 90 32 90 79s-39 79-90 79h-42"/>
 </svg>`;
 
-export const ICON_SHARE = `<svg width="20" height="22" viewBox="0 0 22 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M11 15V3"/>
-  <path d="M6.8 7.2L11 3l4.2 4.2"/>
-  <path d="M4.5 10.5H3.5a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h15a2 2 0 0 0 2-2v-7.5a2 2 0 0 0-2-2h-1"/>
+export const ICON_SHARE = `<svg width="20.3" height="26" viewBox="70 20 244 312" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="22">
+  <path d="M150 123h-24c-25 0-45 20-45 45v108c0 25 20 45 45 45h132c25 0 45-20 45-45V168c0-25-20-45-45-45h-24"/>
+  <path d="M192 213V33M146 78l46-46 46 46"/>
 </svg>`;
 
-export const ICON_CHECKLIST = `<svg width="24" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <circle cx="5.5" cy="6" r="3.6" fill="currentColor" stroke="none"/>
-  <path d="M4 6l1.1 1.2L7.3 4.8" stroke="#000" stroke-width="1.7"/>
-  <line x1="12.5" y1="6" x2="23" y2="6"/>
-  <circle cx="5.5" cy="16" r="3.5"/>
-  <line x1="12.5" y1="16" x2="23" y2="16"/>
+export const ICON_CHECKLIST = `<svg width="27" height="24.3" viewBox="0 8 324 292" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="22">
+  <circle cx="62" cy="70" r="62" fill="currentColor" stroke="none"/>
+  <path d="M35 73l20 24 33-52" stroke="#1f1f1f" stroke-width="15"/>
+  <circle cx="62" cy="237" r="52" stroke-width="20"/>
+  <path d="M171 70h141M171 237h141"/>
 </svg>`;
 
-export const ICON_PAPERCLIP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M21.2 11.4l-8.5 8.5a5.2 5.2 0 0 1-7.4-7.4l9.2-9.2a3.5 3.5 0 0 1 5 5l-9.2 9.2a1.8 1.8 0 0 1-2.5-2.5l8.1-8.1"/>
+export const ICON_PAPERCLIP = `<svg width="23" height="25.8" viewBox="14 17 276 309" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="23">
+  <path d="M262 183L148 297c-28 28-70 28-97 1s-27-68 1-96L206 48c19-19 48-19 65-2 18 18 18 47-1 66L128 254c-10 10-25 10-34 1s-9-24 1-34l94-94"/>
 </svg>`;
 
-export const ICON_MARKUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <circle cx="12" cy="12" r="9.5"/>
-  <path d="M8.5 19.8L10.6 9.5L12 6.8L13.4 9.5L15.5 19.8"/>
-  <line x1="10.2" y1="12.5" x2="13.8" y2="12.5"/>
+export const ICON_MARKUP = `<svg width="24.5" height="24.5" viewBox="8 9 294 294" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="20">
+  <circle cx="155" cy="156" r="135" stroke-width="24"/>
+  <path d="M155 88l27 78h-54z" fill="currentColor" stroke-width="10"/>
+  <path d="M122 172h66M126 174l-28 98M184 174l28 98"/>
 </svg>`;
 
-export const ICON_LOC_ARROW = `<svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
+export const ICON_LOC_ARROW = `<svg width="11.7" height="11.7" viewBox="0 0 14 14" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round" aria-hidden="true">
   <path d="M13 1L1 6.2l5.1 1.7L7.8 13 13 1z"/>
 </svg>`;
 

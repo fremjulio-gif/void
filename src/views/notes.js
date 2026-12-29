@@ -14,7 +14,7 @@ import {
 } from '../core/icons.js';
 
 const CARD_MENTION_RE =
-  /(?:(?:le|la|l['’])\s*)?(?:as|asse|roi|dame|reine|valet|10|dix|[2-9]|deux|trois|quatre|cinq|six|sept|huit|neuf)\s+(?:de|d['’])\s*(?:cœur|coeur|chœur|choeur|carreau|carreaux|pique|trèfle|trefle|trèfles)/gi;
+  /(?<![\p{L}\d])(?:(?:le|la|l['’])\s*)?(?:as|asse|roi|dame|reine|valet|10|dix|[2-9]|deux|trois|quatre|cinq|six|sept|huit|neuf)\s+(?:de|d['’])\s*(?:cœur|coeur|chœur|choeur|carreau|carreaux|pique|trèfle|trefle|trèfles)/giu;
 
 export function findLastCardMention(text) {
   CARD_MENTION_RE.lastIndex = 0;
@@ -40,7 +40,7 @@ export function escapeHTML(str) {
 
 export function splitNotePreview(text) {
   const clean = String(text || '').trim();
-  if (!clean) return { title: 'Nouvelle note', snippet: "Pas d'autre texte" };
+  if (!clean) return { title: 'Nouvelle note', snippet: 'Pas d’autre texte' };
   const lines = clean.split(/\n+/).map((l) => l.trim()).filter(Boolean);
   if (lines.length >= 2) {
     return { title: lines[0], snippet: lines.slice(1).join(' ') };
@@ -50,23 +50,35 @@ export function splitNotePreview(text) {
   if (colonIdx > 0 && colonIdx < 32) {
     return {
       title: single.slice(0, colonIdx).trim(),
-      snippet: single.slice(colonIdx + 1).trim() || "Pas d'autre texte"
+      snippet: single.slice(colonIdx + 1).trim() || 'Pas d’autre texte'
     };
   }
-  return { title: single, snippet: "Pas d'autre texte" };
+  return { title: single, snippet: 'Pas d’autre texte' };
 }
 
 // Ordinary notes around the magic one: each opens like a real note
 export const FILLER_NOTES = [
-  { id: 'fh', section: '7 jours précédents', title: 'francoise hardy - comment te dire adieu', date: 'vendredi', snippet: 'x', body: 'francoise hardy - comment te dire adieu\nx' },
-  { id: 'reves', section: '7 jours précédents', title: 'Rêves', date: 'mercredi', snippet: 'Verrouillée', locked: true },
-  { id: 'vide', section: '30 jours précédents', title: 'Nouvelle note', date: '06/12/2026', snippet: "Pas d'autre texte", body: '' },
-  { id: 'vizta', section: '30 jours précédents', title: 'VIZTA', date: '24/11/2026', snippet: 'Skatos qui donne tout pour le set', body: 'VIZTA\nSkatos qui donne tout pour le set' },
-  { id: 'henri', section: 'Novembre', title: 'Hello Henri,', date: '09/11/2026', snippet: 'Merci pour ton message.', body: 'Hello Henri,\nMerci pour ton message.' },
-  { id: 'popper', section: 'Novembre', title: 'Paradoxe de la tolérance (karl popper)', date: '08/11/2026', snippet: '“une société tolérante en...', body: 'Paradoxe de la tolérance (karl popper)\n“une société tolérante en...' },
-  { id: 'courses', section: 'Octobre', title: 'Courses', date: '21/10/2026', snippet: 'café, pain, citrons', body: 'Courses\ncafé, pain, citrons' },
-  { id: 'wifi', section: 'Octobre', title: 'Idées cadeaux', date: '12/10/2026', snippet: 'vinyle, carnet', body: 'Idées cadeaux\nvinyle, carnet' }
+  { id: 'fh', daysAgo: 2, title: 'francoise hardy - comment te dire adieu', snippet: 'x', body: 'francoise hardy - comment te dire adieu\nx' },
+  { id: 'reves', daysAgo: 4, title: 'Rêves', snippet: 'Verrouillée', locked: true },
+  { id: 'vide', daysAgo: 14, title: 'Nouvelle note', snippet: 'Pas d’autre texte', body: '' },
+  { id: 'vizta', daysAgo: 26, title: 'VIZTA', snippet: 'Skatos qui donne tout pour le set', body: 'VIZTA\nSkatos qui donne tout pour le set' },
+  { id: 'henri', daysAgo: 41, title: 'Hello Henri,', snippet: 'Merci pour ton message.', body: 'Hello Henri,\nMerci pour ton message.' },
+  { id: 'popper', daysAgo: 42, title: 'Paradoxe de la tolérance (karl popper)', snippet: '“une société tolérante en...', body: 'Paradoxe de la tolérance (karl popper)\n“une société tolérante en...' },
+  { id: 'courses', daysAgo: 60, title: 'Courses', snippet: 'café, pain, citrons', body: 'Courses\ncafé, pain, citrons' },
+  { id: 'wifi', daysAgo: 69, title: 'Idées cadeaux', snippet: 'vinyle, carnet', body: 'Idées cadeaux\nvinyle, carnet' }
 ];
+
+/** Section and date as Notes writes them, so the list never looks frozen in the past. */
+function stamp(daysAgo, now = new Date()) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
+  const say = (options) => day.toLocaleDateString('fr-FR', options);
+  if (daysAgo <= 7) return { section: '7 jours précédents', date: say({ weekday: 'long' }) };
+  const date = say({ day: '2-digit', month: '2-digit', year: 'numeric' });
+  if (daysAgo <= 30) return { section: '30 jours précédents', date };
+  if (day.getFullYear() !== now.getFullYear()) return { section: String(day.getFullYear()), date };
+  const month = say({ month: 'long' });
+  return { section: month.charAt(0).toUpperCase() + month.slice(1), date };
+}
 
 function noteRow({ id, title, date, snippet, locked }) {
   return `
@@ -81,12 +93,13 @@ function noteRow({ id, title, date, snippet, locked }) {
 export function renderNotesListView({ statusBarHTML, liveNoteText, noteTime }) {
   const preview = splitNotePreview(liveNoteText);
   const sections = [
-    ["Aujourd'hui", [{ id: 'magic', title: preview.title, date: noteTime, snippet: preview.snippet }]]
+    ['Aujourd’hui', [{ id: 'magic', title: preview.title, date: noteTime, snippet: preview.snippet }]]
   ];
   FILLER_NOTES.forEach((note) => {
-    let section = sections.find(([name]) => name === note.section);
-    if (!section) sections.push((section = [note.section, []]));
-    section[1].push(note);
+    const { section: label, date } = stamp(note.daysAgo);
+    let section = sections.find(([name]) => name === label);
+    if (!section) sections.push((section = [label, []]));
+    section[1].push({ ...note, date });
   });
 
   return `

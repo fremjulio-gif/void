@@ -2,6 +2,7 @@ import './styles/main.css';
 import { cardWithArticle, getCardById } from './core/cards.js';
 import { loadCustomHomeImage, loadSettings, saveCustomHomeImage, saveSettings } from './core/settings.js';
 import {
+  playDialTone,
   playAirDropChime,
   playCallEndTone,
   playDeleteClick,
@@ -29,8 +30,10 @@ import { installSpringVariables } from './core/springs.js';
 import { formatFrDate, renderLockView } from './views/lock.js';
 import { renderPasscodeView } from './views/passcode.js';
 import { PIECES, calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
+import { bindPager } from './core/pager.js';
+import { loadSounds } from './core/sounds.js';
 import { airdropCardHTML } from './views/airdrop.js';
-import { bindSlideToAnswer, formatCallTimer, renderCallView } from './views/call.js';
+import { bindCallExtras, bindSlideToAnswer, formatCallTimer, renderCallView } from './views/call.js';
 import {
   FILLER_NOTES,
   escapeHTML,
@@ -78,6 +81,7 @@ const state = {
   openNoteId: 'magic',
   draftNote: '',
   liveNoteText: settings.noteText,
+  homePage: 0,
   noteCorrecting: false,
   noteCorrected: false,
   noteTimers: [],
@@ -227,12 +231,15 @@ function showsCard() {
 }
 
 function syncWakeLock() {
-  power.setWakeLock(
-    state.motionStatus === 'armed' ||
-      state.aodDimmed ||
-      showsCard() ||
-      ['call', 'noteEditor'].includes(state.screen)
-  );
+  // Always while the app is up: an auto-lock would show the real lock screen mid-trick
+  power.setWakeLock(true);
+}
+
+// "1 notification" doubles as the magician's sign that a tap on the table will now be heard
+function syncLockNotif() {
+  const needsSensor = settings.activeTrick === 'airdrop' || settings.activeTrick === 'call';
+  const unheard = needsSensor && state.motionStatus !== 'armed';
+  $('lockNotif')?.classList.toggle('is-hidden', unheard || state.airdropVisible);
 }
 
 const motionTrigger = new MotionTriggerEngine({
@@ -241,6 +248,7 @@ const motionTrigger = new MotionTriggerEngine({
   onStatusChange: (stage) => {
     state.motionStatus = stage;
     updateArmDot();
+    syncLockNotif();
     syncWakeLock();
     menu?.refresh();
   },
@@ -320,7 +328,7 @@ function viewHTML() {
     case 'passcode':
       return renderPasscodeView({ ...chrome, length: passcodeLength() });
     case 'unlocked':
-      return renderHomeView({ customImage: state.customHomeImage, weather: state.weather });
+      return renderHomeView({ customImage: state.customHomeImage, weather: state.weather, page: state.homePage });
     case 'call':
       return renderCallView({ ...chrome, settings, state });
     case 'notes':
@@ -338,6 +346,8 @@ function syncWallpaper() {
   wallpaper.style.filter = '';
   wallpaper.classList.toggle('blurred', state.screen === 'passcode' || state.screen === 'call');
   wallpaper.classList.toggle('is-aod', state.screen === 'lock' && state.aodDimmed);
+  // Notes is plain black up to its top buttons: no soft edge to draw over them
+  app.classList.toggle('is-notes', state.screen === 'notes' || state.screen === 'noteEditor');
   syncFaceLock();
 }
 
@@ -346,6 +356,8 @@ function syncFaceLock() {
   faceLock.classList.toggle('visible', locked);
   faceLock.classList.toggle('is-aod', state.screen === 'lock' && state.aodDimmed);
   app.classList.toggle('has-face-lock', locked);
+  // The lock screen keeps the bottom bar in sight, elsewhere it waits for a finger
+  $('homeBar').classList.toggle('resting', state.screen === 'lock' && !state.aodDimmed);
 }
 
 // Face ID did not recognise the face: the padlock shakes as the keypad comes in
@@ -365,11 +377,13 @@ function render(transition = 'none', opts) {
   syncWallpaper();
   const root = screens.show(viewHTML(), transition, opts);
   bindScreen(root);
+  syncLockNotif();
   refreshClock();
   if (!barAllowed()) homeBar.hide();
 }
 
 function go(screen, transition, opts) {
+  if (screen === 'lock') state.homePage = 0;
   state.screen = screen;
   render(transition, opts);
 }
@@ -382,7 +396,7 @@ function mountAirDrop(lockEl, animate) {
   card.id = 'airdropCard';
   card.innerHTML = airdropCardHTML(settings, state.armedCard);
   lockEl.appendChild(card);
-  $('lockNotif')?.classList.add('is-hidden');
+  syncLockNotif();
 
   if (animate) enterSheet(card);
 
@@ -399,7 +413,7 @@ function mountAirDrop(lockEl, animate) {
       })
       .finished.then(() => {
         card.remove();
-        $('lockNotif')?.classList.remove('is-hidden');
+        syncLockNotif();
       });
   });
 
@@ -579,7 +593,8 @@ function syncPasscodeDOM() {
 }
 
 function handleDigitPress(digit) {
-  if (state.passcodeBusy || isMultiTouch()) return;
+  // Two thumbs overlap when typing fast: every key counts
+  if (state.passcodeBusy) return;
   unlockAudio();
   playKeyClick();
   const length = passcodeLength();
@@ -651,7 +666,14 @@ function bindPasscode(root) {
 
 // ---------------------------------------------------------------- Home screen & card
 
-function bindHome() {
+function bindHome(root) {
+  bindPager(root.querySelector('.home-screen'), {
+    page: state.homePage,
+    onPage: (page) => {
+      state.homePage = page;
+    }
+  });
+
   $('homeNotesIcon')?.addEventListener('click', (e) => {
     unlockAudio();
     const r = e.currentTarget.getBoundingClientRect();
@@ -700,7 +722,7 @@ const inApp = () => showsCard() || state.screen === 'notes' || state.screen === 
 /** The home screen, seen around the app while it shrinks. */
 function showHomeBehind() {
   if (homeBehind.childElementCount) return;
-  homeBehind.innerHTML = renderHomeView({ customImage: state.customHomeImage, weather: state.weather });
+  homeBehind.innerHTML = renderHomeView({ customImage: state.customHomeImage, weather: state.weather, page: state.homePage });
   homeBehind.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
 }
 
@@ -841,6 +863,11 @@ function bindCall(root) {
     root.querySelector('#callSliderLabel'),
     answerCall
   );
+
+  bindCallExtras(root, {
+    onTone: playDialTone,
+    onHangup: endCall
+  });
 
   $('callMuteBtn')?.addEventListener('click', (e) => {
     state.callMuted = !state.callMuted;
@@ -1078,7 +1105,11 @@ function startRoutine({ arm = true } = {}) {
   state.aodDimmed = (trick === 'airdrop' || trick === 'call') && Boolean(settings.aodStandby);
   // Called straight from the tap: iOS only grants motion access from a user gesture
   if (arm && trick !== 'passcode') motionTrigger.start();
-  else motionTrigger.stop();
+  else {
+    motionTrigger.stop();
+    // The card will need it too: ask now, never on the card in front of the spectator
+    if (trick !== 'passcode' || settings.unlockMode === 'card') MotionTriggerEngine.requestPermissionIfNeeded();
+  }
   go(trick === 'notes' ? 'notes' : 'lock', 'fade');
 }
 
@@ -1154,7 +1185,9 @@ function preloadActiveAssets() {
     './wallpaper-glass.jpg',
     './home-wall.jpg',
     './home-icons.webp',
-    state.customHomeImage || './home.jpg',
+    './home-p2.webp',
+    './home-p3.webp',
+    ...(state.customHomeImage ? [state.customHomeImage] : []),
     `./cards/${setup.card.id}.webp`,
     `./cards/${setup.decoy.id}.webp`,
     `./cards/back_${settings.cardBackColor || 'red'}.webp`
@@ -1176,6 +1209,7 @@ installSpringVariables();
 fitStandaloneScreen();
 window.addEventListener('resize', fitStandaloneScreen);
 preloadActiveAssets();
+loadSounds();
 updateWeather();
 tickClock();
 window.addEventListener('resize', refreshClock);

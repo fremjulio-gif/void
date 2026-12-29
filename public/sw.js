@@ -1,13 +1,14 @@
-const CACHE_NAME = 'void-v26';
+const CACHE_NAME = 'void-v27';
 
 const CORE_ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './wallpaper.jpg',
-  './home.jpg',
   './home-wall.jpg',
   './home-icons.webp',
+  './home-p2.webp',
+  './home-p3.webp',
   './wallpaper-glass.jpg',
   './icon-notes.png',
   './icon-void.png'

@@ -1,16 +1,8 @@
-# Cartes Bicycle réelles (PNG)
+# Cartes
 
-Dépose ici tes images scannées ou PNG haute qualité des cartes Bicycle pour remplacer automatiquement le rendu vectoriel de secours.
+Photos d'un jeu Bicycle, redressées et détourées en `.webp` de 630 × 880.
 
-## Noms de fichiers attendus
+- Faces : `<valeur><couleur>.webp`, valeurs `A` `2` à `10` `J` `Q` `K`, couleurs `H` (cœur) `D` (carreau) `S` (pique) `C` (trèfle).
+- Dos : `back_red.webp`, `back_blue.webp`.
 
-- **Dos :**
-  - `back_red.png`
-  - `back_blue.png`
-
-- **Faces (52 cartes) :** `<VALEUR><COULEUR>.png`
-  - Valeurs : `A`, `2`, `3`, `4`, `5`, `6`, `7`, `8`, `9`, `10`, `J`, `Q`, `K`
-  - Couleurs : `H` (Cœur), `D` (Carreau), `S` (Pique), `C` (Trèfle)
-  - Exemples : `AS.png`, `7H.png`, `10C.png`, `KD.png`, `QC.png`, `JD.png`
-
-Tant qu'un fichier `.png` est absent, l'app affiche automatiquement la version vectorielle hors-ligne correspondante sans erreur.
+Si une image manque, l'appli dessine la carte à la place.

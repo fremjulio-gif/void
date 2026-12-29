@@ -6,6 +6,7 @@ import {
   ICON_PHONE_DOWN,
   ICON_PHONE_UP,
   ICON_PLUS,
+  ICON_SEARCH,
   ICON_SPEAKER,
   ICON_VIDEO
 } from '../core/icons.js';
@@ -52,13 +53,117 @@ function incomingControls(answerStyle) {
   `;
 }
 
-function gridItem(label, icon, { id = '', extra = '' } = {}) {
+function gridItem(label, icon, { id = '', extra = '', off = false } = {}) {
   return `
-    <div class="call-grid-item">
-      <button class="call-grid-btn ${extra}" ${id ? `id="${id}"` : ''} type="button" aria-label="${label}">${icon}</button>
+    <div class="call-grid-item ${off ? 'is-off' : ''}">
+      <button class="call-grid-btn ${extra}" ${id ? `id="${id}"` : ''} type="button" aria-label="${label}" ${off ? 'disabled' : ''}>${icon}</button>
       <span>${label}</span>
     </div>
   `;
+}
+
+const DIAL = [
+  ['1', ''], ['2', 'ABC'], ['3', 'DEF'],
+  ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'],
+  ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'],
+  ['*', ''], ['0', '+'], ['#', '']
+];
+
+function dialPad() {
+  return `
+    <div class="call-dial" id="callDial" hidden>
+      <div class="call-dial-grid">
+        ${DIAL.map(
+          ([n, sub]) => `<button class="call-grid-btn call-dial-key" type="button" data-tone="${n}">
+              <span class="key-num">${n}</span><span class="key-sub">${sub}</span>
+            </button>`
+        ).join('')}
+      </div>
+      <div class="call-dial-foot">
+        <button class="call-grid-btn hangup" id="callDialHangup" type="button" aria-label="Raccrocher">${ICON_PHONE_DOWN}</button>
+        <button class="call-dial-hide" id="callDialHide" type="button">Masquer</button>
+      </div>
+    </div>
+  `;
+}
+
+// Ordinary names, sorted by family name as the Contacts app does
+const CONTACTS = [
+  ['Camille', 'Bernard'], ['Chloé', 'Dubois'], ['Léa', 'Fontaine'], ['Thomas', 'Garnier'],
+  ['Hugo', 'Girard'], ['Sophie', 'Laurent'], ['Antoine', 'Leroy'], ['', 'Maman'], ['Alice', 'Martin'],
+  ['Lucas', 'Moreau'], ['', 'Papa'], ['Julie', 'Petit'], ['Mathieu', 'Roux']
+];
+
+function contactsSheet() {
+  let letter = '';
+  const rows = CONTACTS.map(([first, last]) => {
+    const head = last[0] !== letter ? `<h3>${(letter = last[0])}</h3>` : '';
+    return `${head}<button type="button" class="contacts-row">${first} <b>${last}</b></button>`;
+  }).join('');
+  return `
+    <div class="call-contacts" id="callContacts">
+      <div class="contacts-bar"><strong>Contacts</strong><button type="button" id="contactsCancel">Annuler</button></div>
+      <div class="contacts-search">${ICON_SEARCH}<span>Rechercher</span></div>
+      <div class="contacts-list">${rows}</div>
+    </div>
+  `;
+}
+
+/** Keypad and contacts: everything a curious finger can open during the call. */
+export function bindCallExtras(root, { onTone, onHangup }) {
+  const screen = root.querySelector('.call-screen');
+  const grid = root.querySelector('.call-grid');
+  const dial = root.querySelector('#callDial');
+  const name = root.querySelector('.call-name');
+  if (!screen || !grid || !dial) return;
+  const caller = name.textContent;
+  let typed = '';
+
+  const swap = (show, hide) => {
+    hide.hidden = true;
+    show.hidden = false;
+    show.animate(
+      [{ opacity: 0, transform: 'scale(0.9)' }, { opacity: 1, transform: 'scale(1)' }],
+      { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+  };
+
+  root.querySelector('#callKeypad')?.addEventListener('click', () => swap(dial, grid));
+  root.querySelector('#callDialHide')?.addEventListener('click', () => {
+    name.textContent = caller;
+    typed = '';
+    swap(grid, dial);
+  });
+  root.querySelector('#callDialHangup')?.addEventListener('click', onHangup);
+  dial.querySelectorAll('[data-tone]').forEach((key) =>
+    key.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      typed = (typed + key.dataset.tone).slice(-14);
+      name.textContent = typed;
+      onTone(key.dataset.tone);
+    })
+  );
+
+  root.querySelector('#callAdd')?.addEventListener('click', () => {
+    screen.insertAdjacentHTML('beforeend', contactsSheet());
+    const sheet = screen.lastElementChild;
+    sheet.animate([{ transform: 'translate3d(0, 100%, 0)' }, { transform: 'translate3d(0, 0, 0)' }], {
+      duration: 420,
+      easing: 'cubic-bezier(0.32, 0.72, 0, 1)'
+    });
+    const dismiss = () => {
+      sheet.style.pointerEvents = 'none';
+      sheet
+        .animate([{ transform: 'translate3d(0, 0, 0)' }, { transform: 'translate3d(0, 100%, 0)' }], {
+          duration: 300,
+          easing: 'cubic-bezier(0.32, 0.72, 0, 1)',
+          fill: 'forwards'
+        })
+        .finished.then(() => sheet.remove())
+        .catch(() => sheet.remove());
+    };
+    sheet.querySelectorAll('button').forEach((button) => button.addEventListener('click', dismiss));
+  });
 }
 
 export function renderCallView({ statusBarHTML, settings, state }) {
@@ -82,12 +187,13 @@ export function renderCallView({ statusBarHTML, settings, state }) {
           : `<div class="call-active-bottom">
               <div class="call-grid">
                 ${gridItem('Audio', ICON_SPEAKER, { id: 'callSpeaker', extra: state.speakerOn ? 'active' : '' })}
-                ${gridItem('FaceTime', ICON_VIDEO)}
+                ${gridItem('FaceTime', ICON_VIDEO, { off: true })}
                 ${gridItem('Muet', ICON_MIC_MUTE, { id: 'callMuteBtn', extra: state.callMuted ? 'active' : '' })}
-                ${gridItem('Ajouter', ICON_PLUS)}
+                ${gridItem('Ajouter', ICON_PLUS, { id: 'callAdd' })}
                 ${gridItem('Raccrocher', ICON_PHONE_DOWN, { id: 'callHangup', extra: 'hangup' })}
-                ${gridItem('Clavier', ICON_KEYPAD)}
+                ${gridItem('Clavier', ICON_KEYPAD, { id: 'callKeypad' })}
               </div>
+              ${dialPad()}
             </div>`
       }
     </div>

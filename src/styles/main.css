@@ -207,7 +207,8 @@ body {
   pointer-events: none;
   transition: opacity 0.3s ease, transform 0.35s var(--spring-ease);
 }
-.home-bar.visible { opacity: 1; transform: translate3d(-50%, 0, 0); }
+.home-bar.visible,
+.home-bar.resting { opacity: 1; transform: translate3d(-50%, 0, 0); }
 .home-bar.dragging { transition: opacity 0.3s ease; }
 
 .arm-dot {
@@ -248,7 +249,8 @@ body {
 .face-lock.visible { opacity: 1; }
 .face-lock.is-aod { opacity: 0.36; }
 /* The top fade would dim the padlock */
-html.status-outside #app.has-face-lock::after { opacity: 0; }
+html.status-outside #app.has-face-lock::after,
+html.status-outside #app.is-notes::after { opacity: 0; }
 
 .clock-block {
   position: absolute;
@@ -282,6 +284,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
 
 .lock-bottom {
   position: absolute;
+  z-index: 41; /* above the AirDrop sheet's shadow */
   left: 0;
   right: 0;
   bottom: 51px;
@@ -306,6 +309,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
     inset 0 0 22px rgba(255, 255, 255, 0.07),
+    inset 0 0 0 40px rgba(255, 255, 255, 0.035),
     0 8px 24px rgba(0, 0, 0, 0.38);
   color: #fff;
   display: inline-flex;
@@ -354,7 +358,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   z-index: 40;
   padding: 0 15px 15px;
   border-radius: 30px;
-  background: linear-gradient(180deg, rgba(30, 32, 38, 0.66), rgba(16, 17, 21, 0.76));
+  background: linear-gradient(180deg, rgba(30, 31, 32, 0.7), rgba(21, 22, 23, 0.8));
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
@@ -400,6 +404,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
 .airdrop-copy {
   flex: 1;
   min-width: 0;
+  margin-right: -8px;
 }
 .airdrop-title {
   font-size: 16.5px;
@@ -451,7 +456,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   height: 41px;
   border: none;
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.165);
   color: #fff;
   font-family: inherit;
   font-size: 17px;
@@ -853,6 +858,108 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
 .call-grid-btn:active { background: rgba(255, 255, 255, 0.34); transition: none; }
 .call-grid-btn.active { background: #fff; color: #000; }
 .call-grid-btn.hangup { background: var(--ios-red); }
+/* A withheld number cannot be video called: greyed out, as on the phone */
+.call-grid-item.is-off { opacity: 0.35; pointer-events: none; }
+.call-grid[hidden],
+.call-dial[hidden] { display: none; }
+
+.call-dial-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 74px);
+  justify-content: center;
+  gap: 16px 28px;
+}
+.call-dial-key {
+  flex-direction: column;
+  font-family: inherit;
+}
+.call-dial-key .key-num { font-size: 32px; }
+.call-dial-foot {
+  display: grid;
+  grid-template-columns: repeat(3, 74px);
+  justify-content: center;
+  align-items: center;
+  gap: 28px;
+  margin-top: 16px;
+}
+.call-dial-foot .hangup { grid-column: 2; }
+.call-dial-hide {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 17px;
+}
+.call-dial-hide:active { opacity: 0.45; }
+
+.call-contacts {
+  position: absolute;
+  inset: calc(var(--top-inset) + 10px) 0 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  border-radius: 34px 34px 0 0;
+  background: #1c1c1e;
+}
+.contacts-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 56px;
+  font-size: 17px;
+}
+.contacts-bar button {
+  position: absolute;
+  right: 16px;
+  padding: 7px 14px;
+  border: none;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-family: inherit;
+  font-size: 16px;
+}
+.contacts-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 16px 6px;
+  padding: 0 12px;
+  height: 38px;
+  border-radius: 99px;
+  background: rgba(118, 118, 128, 0.24);
+  color: rgba(235, 235, 245, 0.6);
+  font-size: 17px;
+}
+.contacts-list {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 16px calc(var(--bottom-inset) + 20px);
+  touch-action: pan-y;
+}
+.contacts-list h3 {
+  margin: 0;
+  padding: 14px 0 4px;
+  color: rgba(235, 235, 245, 0.6);
+  font-size: 15px;
+  font-weight: 600;
+}
+.contacts-row {
+  display: block;
+  width: 100%;
+  padding: 11px 0;
+  border: none;
+  border-bottom: 0.5px solid rgba(84, 84, 88, 0.65);
+  background: none;
+  color: #fff;
+  font-family: inherit;
+  font-size: 17px;
+  text-align: left;
+}
+.contacts-row b { font-weight: 600; }
+.contacts-row:active { background: rgba(255, 255, 255, 0.1); }
 
 .shutter-flash {
   position: fixed;
@@ -895,7 +1002,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   flex-shrink: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(30, 30, 32, 0.78);
+  background: rgba(40, 40, 40, 0.8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   color: #fff;
   display: flex;
@@ -907,7 +1014,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   transform: scale(1.12);
   background: rgba(255, 255, 255, 0.24);
 }
-.notes-pill-btn.is-dim { color: rgba(255, 255, 255, 0.34); }
+.notes-pill-btn.is-dim { color: rgba(255, 255, 255, 0.24); }
 
 .notes-scroll {
   flex: 1;
@@ -921,21 +1028,20 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
 
 .notes-title {
   margin: 21px 0 0;
-  padding: 0 8px;
   font-size: 37px;
   line-height: 41px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 .notes-count {
-  padding: 0 8px;
   font-size: 17px;
   line-height: 21px;
   color: var(--text-muted);
 }
+.notes-group + .notes-section-label { margin-top: 28px; }
 .notes-section-label {
-  margin: 19px 8px 10px;
-  font-size: 21.5px;
+  margin: 19px 0 10px;
+  font-size: 22px;
   line-height: 26px;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -975,15 +1081,13 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   text-overflow: ellipsis;
 }
 .note-row-title {
-  font-size: 18.5px;
+  font-size: 19px;
   line-height: 23px;
   font-weight: 600;
-  letter-spacing: -0.015em;
 }
 .note-row-meta {
-  font-size: 16.5px;
+  font-size: 17px;
   line-height: 21px;
-  letter-spacing: -0.01em;
   color: var(--text-muted);
 }
 
@@ -1009,7 +1113,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   align-items: center;
   justify-content: space-between;
   color: var(--text-muted);
-  font-size: 17px;
+  font-size: 19px;
 }
 .notes-search-left {
   display: inline-flex;
@@ -1017,7 +1121,12 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   gap: 8px;
 }
 .notes-search-mic { color: #fff; display: inline-flex; }
-.notes-compose-btn { width: 47px; height: 47px; }
+.notes-compose-btn {
+  width: 47px;
+  height: 47px;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+}
 
 .notes-editor-right {
   display: flex;
@@ -1028,17 +1137,17 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   height: 44px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(30, 30, 32, 0.78);
+  background: rgba(40, 40, 40, 0.8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
   display: inline-flex;
   align-items: center;
-  padding: 0 7px;
-  gap: 8px;
+  padding: 0 4px;
+  gap: 17px;
 }
 .notes-tools-capsule {
   height: 47px;
-  padding: 0 14px;
-  gap: 24px;
+  padding: 0 9px;
+  gap: 20px;
 }
 .notes-capsule-btn {
   width: 40px;
@@ -1053,7 +1162,7 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   justify-content: center;
 }
 .notes-capsule-btn:active { background: rgba(255, 255, 255, 0.16); }
-.notes-capsule-btn.is-dim { color: rgba(255, 255, 255, 0.32); }
+.notes-capsule-btn.is-dim { color: rgba(255, 255, 255, 0.24); }
 
 .notes-done-btn {
   width: 44px;
@@ -1161,14 +1270,52 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   z-index: 60;
 }
 
+/* Icons and widgets are cut out of the screenshots and laid over the bare wallpaper */
+.home-pager,
+.home-page,
+.home-layer {
+  position: absolute;
+  inset: 0;
+}
+.home-page { right: auto; width: 100%; }
+.home-screen { touch-action: none; }
+.home-layer {
+  background-position: center;
+  background-size: cover;
+  pointer-events: none;
+}
+.home-layer-1 { background-image: url('/home-icons.webp'); clip-path: inset(0 0 17.3% 0); }
+.home-layer-2 { background-image: url('/home-p2.webp'); }
+.home-layer-3 { background-image: url('/home-p3.webp'); }
+.home-layer-dock { background-image: url('/home-icons.webp'); clip-path: inset(86.2% 0 0 0); }
+
+.home-dots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.home-dots i {
+  position: absolute;
+  top: 83.37%;
+  width: 2.4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transition: background 160ms ease-out;
+}
+.home-dots i.on { background: #fff; }
+.home-dots i:nth-child(1) { left: 43.73%; }
+.home-dots i:nth-child(2) { left: 48.8%; }
+.home-dots i:nth-child(3) { left: 53.87%; }
+
 .home-tile,
 .home-notes-hotspot {
   position: absolute;
-  width: 16.3%;
-  height: 7.6%;
+  width: 20.2%;
+  height: 9.32%;
   padding: 0;
   border: none;
-  border-radius: 15px;
+  border-radius: 19px;
   background: transparent;
   z-index: 56;
   transition: background 220ms ease-out;
@@ -1178,12 +1325,16 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   background: rgba(0, 0, 0, 0.34);
   transition: none;
 }
+.home-screen.paging .home-tile,
+.home-screen.paging .home-notes-hotspot {
+  background: transparent;
+}
 .home-notes-hotspot {
-  left: 76%;
-  top: 52.4%;
+  left: 75.8%;
+  top: 52.2%;
 }
 
-/* Live date and weather, written on the two widgets left blank in home.jpg */
+/* Live date and weather, written on the two widgets left blank in the screenshot */
 .home-cal-overlay {
   position: absolute;
   left: 6%;
@@ -1198,61 +1349,73 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   z-index: 55;
 }
 .home-cal-weekday {
-  font-size: 13px;
+  position: relative;
+  top: 1px;
+  font-size: 14.8px;
   font-weight: 600;
-  color: rgba(210, 198, 222, 0.9);
+  color: rgb(147, 131, 157);
   line-height: 1.1;
-  margin-bottom: 1px;
 }
 .home-cal-num {
-  font-size: 44px;
+  margin-left: -1.6px;
+  font-size: 46px;
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 0.95;
-  color: rgba(232, 222, 240, 0.97);
+  color: rgb(224, 209, 232);
   font-variant-numeric: tabular-nums;
 }
 
+/* Placed line by line on the widget of the screenshot: offsets are points from its corner */
 .home-weather-overlay {
   position: absolute;
-  left: 55.2%;
-  top: 31.8%;
-  width: 38.2%;
-  height: 17.6%;
-  padding: 6px 8px;
-  display: flex;
-  flex-direction: column;
+  left: 51.81%;
+  top: 30.14%;
+  width: 44.45%;
+  height: 20.48%;
   pointer-events: none;
   z-index: 54;
-}
-.hw-city {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.1;
-}
-.hw-temp {
-  font-size: 44px;
-  font-weight: 300;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
   font-variant-numeric: tabular-nums;
 }
-.hw-bottom {
-  margin-top: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
-.hw-icon { display: inline-flex; margin-bottom: 1px; }
+.hw-city,
+.hw-temp,
+.hw-icon,
 .hw-cond,
 .hw-hilo {
-  font-size: 13px;
+  position: absolute;
+  left: 18.4px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.hw-city {
+  top: 16.9px;
+  display: flex;
+  align-items: center;
+  gap: 2.6px;
+  font-size: 16.7px;
+  font-weight: 600;
+  color: rgb(210, 207, 214);
+}
+.hw-temp {
+  left: 14.4px;
+  top: 34.8px;
+  font-size: 44px;
+  font-weight: 300;
+  letter-spacing: -0.055em;
+}
+.hw-icon { left: 17.3px; top: 96.7px; display: flex; }
+.hw-cond {
+  top: 115.1px;
+  padding-bottom: 2px;
+  max-width: 142px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hw-hilo { top: 135px; letter-spacing: -0.02em; }
+.hw-cond,
+.hw-hilo {
+  font-size: 15px;
   font-weight: 500;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------------------------------------------------------- Accessibility */

@@ -23,7 +23,8 @@ export function airdropCardHTML(settings, card) {
   let thumb = renderCardBackHTML(settings.cardBackColor);
 
   if (mode === 'doc') {
-    subtitle = `${escapeHTML(sender)} souhaite partager « IMG_4821.JPG »`;
+    // No-break spaces: a closing quote never ends up alone on its line
+    subtitle = `${escapeHTML(sender)} souhaite partager «\u00a0IMG_4821.JPG\u00a0»`;
     thumbClass = 'is-doc';
     thumb = ICON_DOC_FILE;
   } else if (mode === 'card') {

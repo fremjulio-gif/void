@@ -10,6 +10,8 @@ const REF_H = 72.5;
 const BOX_W = 320;
 const BOX_H = 84;
 const PAD = 6;
+// The iOS digits are thick with softened corners: a lighter weight swollen by a round stroke
+const SOFT = 4;
 
 export function drawLockClock(canvas, text) {
   if (!canvas || document.hidden) return;
@@ -28,17 +30,21 @@ export function drawLockClock(canvas, text) {
 
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.font = `800 100px -apple-system, "SF Pro Display", system-ui, sans-serif`;
+  ctx.font = `700 100px -apple-system, "SF Pro Display", system-ui, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#ffffff';
 
   const ref = ctx.measureText(REF_TEXT);
   const unit = k * dpr;
-  const sx = (REF_W * unit) / (ref.actualBoundingBoxLeft + ref.actualBoundingBoxRight);
-  const sy = (REF_H * unit) / ref.actualBoundingBoxAscent;
+  const sx = ((REF_W * 1.036 - SOFT) * unit) / (ref.actualBoundingBoxLeft + ref.actualBoundingBoxRight);
+  const sy = ((REF_H - SOFT) * unit) / ref.actualBoundingBoxAscent;
 
-  ctx.translate(canvas.width / 2, (PAD + REF_H) * unit);
+  ctx.translate(canvas.width / 2 - 1.4 * unit, (PAD + REF_H - SOFT / 2) * unit);
   ctx.scale(sx, sy);
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = (SOFT * unit * 2) / (sx + sy);
+  ctx.strokeText(text, 0, 0);
   ctx.fillText(text, 0, 0);
 }

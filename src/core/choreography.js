@@ -135,7 +135,8 @@ export function flyInHome(home, pieces) {
   });
   layer.children[1].animate([{ opacity: 1 }, { opacity: 0 }], { duration: 560, easing: 'ease-in-out', fill: 'both' });
 
-  pieces.forEach(({ box: [x, y, w, h], overlay, kind }) => {
+  pieces.forEach(({ box: [bx, by, bw, bh], overlay, kind }) => {
+    const [x, y, w, h] = [bx - 2, by - 2, bw + 4, bh + 4]; // the glass rim travels with its icon
     const piece = document.createElement('div');
     piece.className = 'home-piece';
     Object.assign(piece.style, {
@@ -149,7 +150,7 @@ export function flyInHome(home, pieces) {
     layer.appendChild(piece);
 
     // The live date and weather ride on their widget
-    const live = overlay && home.querySelector(`:scope > ${overlay}`);
+    const live = overlay && home.querySelector(overlay);
     if (live) {
       const copy = live.cloneNode(true);
       copy.removeAttribute('id');
