@@ -1,6 +1,7 @@
 import { renderCardBackHTML, renderCardFaceHTML } from '../core/cards.js';
 import { projectMomentum, runSpring } from '../core/motion.js';
 import { MotionTriggerEngine } from '../core/motion-trigger.js';
+import { isMultiTouch } from '../core/gesture.js';
 
 const IS_IOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -33,7 +34,6 @@ export function renderCardRevealStage({
 
   return `
     <div class="card-reveal" id="cardReveal">
-      <div class="card-reveal-hold" id="cardRevealHold"></div>
       <div class="card-stage-3d" id="cardStage3d" style="width: min(95vw, ${widthPx}px);">
         <div class="card-drag-shell" id="cardDragShell">
           <div class="card-flipper ${flippedClass}" id="cardFlipper">
@@ -52,12 +52,10 @@ export function bindCardReveal({
   decoyCard = null,
   shakeChange = false,
   onExitToLock,
-  onOpenSettings,
   initialFlipped = true,
   gravityEnabled = true
 }) {
   const backdrop = document.getElementById('cardReveal');
-  const holdZone = document.getElementById('cardRevealHold');
   const stageEl = document.getElementById('cardStage3d');
   const dragShell = document.getElementById('cardDragShell');
   const flipper = document.getElementById('cardFlipper');
@@ -322,27 +320,9 @@ export function bindCardReveal({
     startGravityLoop();
   }
 
-  let holdTimer = null;
-  if (holdZone) {
-    const startHold = (e) => {
-      if (e.cancelable) e.preventDefault();
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => onOpenSettings?.(), 550);
-    };
-    const endHold = () => {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    };
-    holdZone.addEventListener('pointerdown', startHold);
-    holdZone.addEventListener('pointerup', endHold);
-    holdZone.addEventListener('pointercancel', endHold);
-    holdZone.addEventListener('pointerleave', endHold);
-  }
-
   let lastBlackTap = 0;
   backdrop.addEventListener('click', (e) => {
-    if (e.target.closest('#cardRevealHold')) return;
-    if (!pulledOut) return;
+    if (!pulledOut || isMultiTouch()) return;
     const now = Date.now();
     if (now - lastBlackTap < 420) {
       onExitToLock?.();
@@ -351,7 +331,7 @@ export function bindCardReveal({
   });
 
   dragShell.addEventListener('pointerdown', (e) => {
-    if (pulledOut) return;
+    if (pulledOut || dragging || isMultiTouch()) return;
     e.preventDefault();
     stopSprings();
     sleepPhysicsLoop();
@@ -404,6 +384,12 @@ export function bindCardReveal({
     if (e && pointerId !== null && e.pointerId !== pointerId) return;
     dragging = false;
     dragShell.classList.remove('is-grabbed');
+
+    if (!moved && isMultiTouch()) {
+      scale = 1;
+      applyTransform();
+      return;
+    }
 
     if (!moved) {
       isFlipped = !isFlipped;
@@ -555,7 +541,6 @@ export function bindCardReveal({
     destroyed = true;
     stopSprings();
     sleepPhysicsLoop();
-    clearTimeout(holdTimer);
     window.removeEventListener('resize', onResize);
     if (motionListening) {
       window.removeEventListener('devicemotion', onDeviceMotion);

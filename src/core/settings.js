@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
 
   // Accelerometer tap-on-table trigger (0 microphone, 0 iOS orange dot)
   motionThreshold: 1.35, // 0.5 - 3.5 m/s²
+  motionStabilize: true, // ignore spikes unless the phone was lying still
 
   // Tour #8 — AirDrop Fantôme
   senderName: 'Inconnu',
@@ -32,12 +33,14 @@ export const DEFAULT_SETTINGS = {
   // Tour #1 — Appel iOS 26 + Obturateur
   callerName: 'Numéro masqué',
   callDelaySec: 7,
+  callAnswerStyle: 'slide', // 'slide' (locked iPhone) | 'buttons'
   callLineTemplate: 'Ne cherche plus… ta carte, c’est {card}.',
 
   // Tour #2 — La Note qui se Corrige
   noteText: 'Prédiction pour ce soir : je parie sur le Roi de Cœur.',
   noteStyle: 'retype', // 'retype' | 'strike'
   noteDelaySec: 3,
+  noteStampAt: 0, // time shown next to the magic note
 
   // Display
   forceCustomStatusBar: false,

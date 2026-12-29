@@ -1,24 +1,13 @@
 import './styles/main.css';
-import {
-  RANKS,
-  SUITS,
-  cardWithArticle,
-  getCardById,
-  renderCardBackHTML,
-  renderCardFaceHTML
-} from './core/cards.js';
-import {
-  loadCustomHomeImage,
-  loadSettings,
-  saveCustomHomeImage,
-  saveSettings
-} from './core/settings.js';
+import { cardWithArticle, getCardById } from './core/cards.js';
+import { loadCustomHomeImage, loadSettings, saveCustomHomeImage, saveSettings } from './core/settings.js';
 import {
   playAirDropChime,
   playCallEndTone,
   playDeleteClick,
   playKeyClick,
   playShutterClick,
+  primeSpeech,
   speakCardLine,
   startRingtone,
   stopPhoneLineAmbience,
@@ -27,77 +16,52 @@ import {
   unlockAudio
 } from './core/audio.js';
 import { PowerLifecycle } from './core/power.js';
-import {
-  ICON_AIRDROP,
-  ICON_CAMERA,
-  ICON_DOC_FILE,
-  ICON_LOC_ARROW,
-  ICON_TORCH
-} from './core/icons.js';
-import {
-  loadCachedWeather,
-  refreshNantesWeather,
-  weatherGlyphSVG
-} from './core/weather.js';
+import { loadCachedWeather, refreshNantesWeather } from './core/weather.js';
 import { MotionTriggerEngine } from './core/motion-trigger.js';
-import { attachSheetDrag, projectMomentum, rubberband, runSpring } from './core/motion.js';
+import { projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
-import { formatCallTimer, renderCallView } from './views/call.js';
+import { createScreenStack } from './core/screens.js';
+import { bindTwoFingerHold, isMultiTouch } from './core/gesture.js';
+import { formatFrDate, renderLockView } from './views/lock.js';
+import { renderPasscodeView } from './views/passcode.js';
+import { calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
+import { airdropCardHTML } from './views/airdrop.js';
+import { bindSlideToAnswer, formatCallTimer, renderCallView } from './views/call.js';
 import {
+  FILLER_NOTES,
   escapeHTML,
   findLastCardMention,
   renderNoteEditorView,
   renderNotesListView
 } from './views/notes.js';
 import { bindCardReveal, renderCardRevealStage } from './views/card-reveal.js';
+import { createMenu } from './views/menu.js';
 
-function refreshLockClock() {
-  drawLockClock(document.getElementById('liveClock'), formatClock());
-}
+const PASSCODE_DIM = 0.58; // measured: code_screen capture vs lock capture
 
 const settings = loadSettings();
 
-// Apply URL preset if launched from an iOS Home Screen shortcut (?trick=notes&screen=notes)
-const launchParams = new URLSearchParams(window.location.search);
-const paramTrick = launchParams.get('trick');
-const paramScreen = launchParams.get('screen');
-const paramCard = launchParams.get('card');
-if (paramTrick && ['passcode', 'airdrop', 'call', 'notes'].includes(paramTrick)) {
-  settings.activeTrick = paramTrick;
-  saveSettings(settings);
-}
-if (paramCard) {
-  settings.armedCardId = paramCard;
-  saveSettings(settings);
-}
-const allowedScreens = ['lock', 'passcode', 'unlocked', 'notes', 'noteEditor'];
-const initialScreen =
-  paramScreen && allowedScreens.includes(paramScreen)
-    ? paramScreen
-    : settings.activeTrick === 'notes'
-      ? 'notes'
-      : 'lock';
+// Only the Notes home-screen shortcut and an explicit ?card= override the saved settings.
+// Any other ?trick= left in an older home-screen icon is ignored, so the menu choice sticks.
+const launch = new URLSearchParams(window.location.search);
+const notesShortcut = launch.get('trick') === 'notes';
+if (notesShortcut) settings.activeTrick = 'notes';
+if (launch.get('card')) settings.armedCardId = getCardById(launch.get('card')).id;
+if (notesShortcut || launch.get('card')) saveSettings(settings);
 
 const state = {
-  screen: initialScreen, // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
-  settingsOpen: false,
+  screen: settings.activeTrick === 'notes' ? 'notes' : 'lock', // 'lock' | 'passcode' | 'unlocked' | 'call' | 'notes' | 'noteEditor' | 'cardReveal'
   aodDimmed: false,
   armedCard: getCardById(settings.armedCardId),
   customHomeImage: loadCustomHomeImage(),
   motionStatus: 'idle', // 'idle' | 'armed' | 'denied'
-  torchOn: false,
-  pickerSuit: getCardById(settings.armedCardId).suitCode,
 
-  // AirDrop (#8)
   airdropVisible: false,
 
-  // Passcode (#9)
   enteredDigits: '',
   passcodeAttempts: 0,
-  passcodeShake: false,
   passcodeBusy: false,
 
-  // Call (#1)
   callStatus: 'incoming', // 'incoming' | 'active'
   callSeconds: 0,
   callStartedAt: 0,
@@ -106,23 +70,35 @@ const state = {
   callTimerId: null,
   callSpeaking: false,
 
-  // Notes (#2)
+  openNoteId: 'magic',
+  draftNote: '',
   liveNoteText: settings.noteText,
-  noteEditing: false,
   noteCorrecting: false,
   noteCorrected: false,
   noteTimers: [],
+  notesOrigin: null,
 
-  // Weather (Nantes)
   weather: loadCachedWeather(),
 
-  // Delayed triggers / backups
   backupTimer: null,
   callDelayTimer: null,
   noteDelayTimer: null
 };
 
 const app = document.getElementById('app');
+app.innerHTML = `
+  <div class="phone-shell">
+    <div class="wallpaper" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
+    <div id="screens"></div>
+    <div id="menuLayer"></div>
+    <div class="arm-dot" id="armDot"></div>
+  </div>
+`;
+const wallpaper = document.getElementById('wallpaperEl');
+const screens = createScreenStack(document.getElementById('screens'));
+const $ = (id) => document.getElementById(id);
+
+// ---------------------------------------------------------------- chrome
 
 function isStandalonePWA() {
   return (
@@ -131,84 +107,19 @@ function isStandalonePWA() {
   );
 }
 
-function formatClock() {
-  const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
-  const mm = String(now.getMinutes()).padStart(2, '0');
-  return `${hh}:${mm}`;
+function formatClock(date = new Date()) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
-function formatFrDate() {
-  const now = new Date();
-  const raw = now.toLocaleDateString('fr-FR', {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short'
-  });
-  return raw.charAt(0).toUpperCase() + raw.slice(1);
-}
-
-function getInitials(name) {
-  return (name || 'IN')
-    .trim()
-    .split(/\s+/)
-    .map((p) => p[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
-}
-
-function clearPendingTimers() {
-  clearTimeout(state.backupTimer);
-  clearTimeout(state.callDelayTimer);
-  clearTimeout(state.noteDelayTimer);
-  clearInterval(state.callTimerId);
-  state.callTimerId = null;
-  state.noteTimers.forEach((id) => clearTimeout(id));
-  state.noteTimers = [];
-}
-
-function motionStatusLabel() {
-  if (state.motionStatus === 'armed') return 'prêt (tap table)';
-  if (state.motionStatus === 'denied') return 'refusé';
-  return 'inactif';
-}
-
-const motionTrigger = new MotionTriggerEngine({
-  getThreshold: () => Number(settings.motionThreshold) || 1.35,
-  onStatusChange: (stage) => {
-    state.motionStatus = stage;
-    updateArmDot();
-    syncWakeLock();
-    const btn = document.getElementById('btnToggleMotion');
-    const lbl = document.getElementById('motionStageLabel');
-    if (btn) {
-      btn.textContent = stage === 'armed' ? 'Couper capteur' : 'Activer capteur choc';
-    }
-    if (lbl) lbl.textContent = motionStatusLabel();
-  },
-  onTrigger: () => {
-    if (settings.activeTrick === 'airdrop' && state.screen === 'lock' && !state.airdropVisible) {
-      triggerAirDrop();
-    } else if (settings.activeTrick === 'call' && state.screen === 'lock') {
-      triggerCall();
-    } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
-      triggerNoteCorrection();
-    }
-  }
-});
-
-function updateArmDot() {
-  const dot = document.getElementById('armDot');
-  if (!dot) return;
-  dot.classList.toggle('visible', Boolean(settings.showArmDot) && state.motionStatus === 'armed');
-}
+const fakeChrome = () => !isStandalonePWA() || settings.forceCustomStatusBar;
 
 function statusBarHTML() {
-  const hideBar = isStandalonePWA() && !settings.forceCustomStatusBar;
+  if (!fakeChrome()) return '';
+  // Like iOS: the carrier on the lock screens, the time everywhere else
+  const onLock = ['lock', 'passcode', 'call'].includes(state.screen);
   return `
-    <div class="status-bar ${hideBar ? 'is-standalone' : ''}">
-      <span>${settings.carrier}</span>
+    <div class="status-bar">
+      <span>${onLock ? escapeHTML(settings.carrier) : formatClock()}</span>
       <div class="status-right">
         <span class="signal-bars"><i></i><i></i><i></i><i></i></span>
         <svg class="wifi-icon" viewBox="0 0 16 12" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round">
@@ -223,602 +134,490 @@ function statusBarHTML() {
 }
 
 function homeIndicatorHTML() {
-  const hide = isStandalonePWA() && !settings.forceCustomStatusBar;
-  return `<div class="home-indicator ${hide ? 'is-standalone' : ''}"></div>`;
+  return fakeChrome() ? '<div class="home-indicator"></div>' : '';
 }
 
-function renderAirDropCard() {
-  if (!state.airdropVisible) return '';
-  const card = state.armedCard;
-  const sender = settings.senderName || 'Inconnu';
-  const mode = settings.airdropThumbMode || 'blur';
-
-  let subtitle = `${escapeHTML(sender)} souhaite partager une photo`;
-  let thumbClass = 'is-blurred';
-  let thumb = renderCardBackHTML(settings.cardBackColor || 'red');
-
-  if (mode === 'doc') {
-    subtitle = `${escapeHTML(sender)} souhaite partager « IMG_4821.JPG »`;
-    thumbClass = 'is-doc';
-    thumb = ICON_DOC_FILE;
-  } else if (mode === 'card') {
-    subtitle = `${escapeHTML(sender)} souhaite partager une photo`;
-    thumbClass = '';
-    thumb = renderCardFaceHTML(card);
-  }
-
-  return `
-    <div class="airdrop-card" id="airdropCard">
-      <div class="airdrop-top">
-        <div class="airdrop-icon-wrap">
-          ${ICON_AIRDROP}
-          <span class="airdrop-badge">${getInitials(sender)}</span>
-        </div>
-        <div class="airdrop-copy">
-          <div class="airdrop-title">AirDrop</div>
-          <div class="airdrop-sub">${subtitle}</div>
-        </div>
-        <div class="airdrop-thumb ${thumbClass}">${thumb}</div>
-      </div>
-      <div class="airdrop-actions">
-        <button class="airdrop-btn" id="airdropDecline" type="button">Refuser</button>
-        <button class="airdrop-btn" id="airdropAccept" type="button">Accepter</button>
-      </div>
-    </div>
-  `;
+function updateArmDot() {
+  $('armDot').classList.toggle('visible', Boolean(settings.showArmDot) && state.motionStatus === 'armed');
 }
 
-function formatFrWeekdayShort() {
-  const days = ['Dim.', 'Lun.', 'Mar.', 'Mer.', 'Jeu.', 'Ven.', 'Sam.'];
-  return days[new Date().getDay()];
+/** The big clock and date change exactly when the real status bar does. */
+function refreshClock() {
+  drawLockClock($('liveClock'), formatClock());
+  const date = $('lockDate');
+  if (date) date.textContent = formatFrDate();
+  const calendar = $('homeCalendar');
+  if (calendar) calendar.innerHTML = calendarHTML();
 }
 
-function renderLockView() {
-  return `
-    <div class="lock-screen ${state.aodDimmed ? 'is-aod' : ''}">
-      ${statusBarHTML()}
-      <div class="clock-block" id="clockHoldArea">
-        <div class="lock-date">${formatFrDate()}</div>
-        <canvas class="lock-clock-canvas" id="liveClock" aria-label="${formatClock()}"></canvas>
-      </div>
-
-      ${renderAirDropCard()}
-
-      <div class="lock-bottom">
-        <button class="glass-circle-btn ${state.torchOn ? 'torch-on' : ''}" id="torchBtn" type="button" aria-label="Torche">
-          ${ICON_TORCH}
-        </button>
-        ${
-          !state.airdropVisible && !state.aodDimmed
-            ? `<div class="lock-notif-count"><span class="lock-notif-dot"></span>1 notification</div>`
-            : ''
-        }
-        <button class="glass-circle-btn" id="cameraBtn" type="button" aria-label="Appareil photo">
-          ${ICON_CAMERA}
-        </button>
-      </div>
-      ${homeIndicatorHTML()}
-    </div>
-  `;
+function tickClock() {
+  setTimeout(() => {
+    refreshClock();
+    tickClock();
+  }, 60000 - (Date.now() % 60000) + 30);
 }
 
-function renderPasscodeView() {
-  const len = Number(settings.passcodeLength) === 4 ? 4 : 6;
-  const dots = Array.from({ length: len }, (_, i) => {
-    const filled = i < state.enteredDigits.length ? 'filled' : '';
-    return `<span class="p-dot ${filled}"></span>`;
-  }).join('');
-
-  const keys = [
-    ['1', ''], ['2', 'ABC'], ['3', 'DEF'],
-    ['4', 'GHI'], ['5', 'JKL'], ['6', 'MNO'],
-    ['7', 'PQRS'], ['8', 'TUV'], ['9', 'WXYZ'],
-    ['empty', ''], ['0', ''], ['empty', '']
-  ];
-
-  const rightLabel = state.enteredDigits.length > 0 ? 'Effacer' : 'Annuler';
-
-  return `
-    <div class="passcode-screen">
-      ${statusBarHTML()}
-      <div class="pc-stage">
-        <div class="passcode-title">Saisissez le code</div>
-        <div class="passcode-dots ${state.passcodeShake ? 'shake' : ''}" id="passcodeDots">${dots}</div>
-        <div class="keypad">
-          ${keys
-            .map(([n, sub]) => {
-              if (n === 'empty') return `<div class="key-empty"></div>`;
-              return `
-                <button class="key-btn" data-digit="${n}" type="button">
-                  <span class="key-num">${n}</span>
-                  <span class="key-sub">${sub}</span>
-                </button>
-              `;
-            })
-            .join('')}
-        </div>
-        <button class="pc-foot left" id="passcodeUrgence" type="button">Urgence</button>
-        <button class="pc-foot right" id="passcodeRightAction" type="button">${rightLabel}</button>
-      </div>
-      ${homeIndicatorHTML()}
-    </div>
-  `;
-}
-
-function renderUnlockedView() {
-  if (settings.unlockMode === 'card') {
-    return renderCardRevealView();
-  }
-
-  const src = state.customHomeImage || './home.jpg';
-  const dayNum = new Date().getDate();
-  const weekday = formatFrWeekdayShort();
-  const w = state.weather;
-  return `
-    <div class="home-screen custom-img" style="background-image: url('${src}')">
-      <div class="home-relock-zone" id="homeRelockZone"></div>
-      ${
-        state.customHomeImage
-          ? ''
-          : `<div class="home-weather-overlay" id="homeWeatherOverlay">
-               <div class="hw-city">${escapeHTML(w.city)} ${ICON_LOC_ARROW}</div>
-               <div class="hw-temp">${w.temp}°</div>
-               <div class="hw-bottom">
-                 <div class="hw-icon">${weatherGlyphSVG(w.icon)}</div>
-                 <div class="hw-cond">${escapeHTML(w.label)}</div>
-                 <div class="hw-hilo">↑ ${w.high}° &nbsp;↓ ${w.low}°</div>
-               </div>
-             </div>
-             <button class="home-notes-hotspot" id="homeNotesIcon" type="button" aria-label="Notes"></button>
-             <div class="home-cal-overlay" aria-label="${weekday} ${dayNum}">
-               <span class="home-cal-weekday">${weekday}</span>
-               <span class="home-cal-num">${dayNum}</span>
-             </div>`
-      }
-    </div>
-  `;
-}
-
-function getDecoyCard() {
-  const id = settings.decoyCardId || '3C';
-  if (id === state.armedCard.id) {
-    return getCardById(id === '3C' ? '7S' : '3C');
-  }
-  return getCardById(id);
-}
-
-function renderCardRevealView() {
-  return renderCardRevealStage({
-    card: state.armedCard,
-    decoyCard: getDecoyCard(),
-    shakeChange: Boolean(settings.cardShakeChange),
-    backColor: settings.cardBackColor || 'red',
-    startSide: settings.cardStartSide || 'back',
-    scalePct: settings.cardScalePct || 100,
-    homeIndicatorHTML
-  });
-}
-
-function renderCardPickerHTML() {
-  const showPicker =
-    settings.activeTrick !== 'passcode' || settings.unlockMode === 'card';
-  if (!showPicker) return '';
-
-  const suitsHTML = SUITS.map(
-    (s) => `
-      <button
-        type="button"
-        class="cp-suit ${state.pickerSuit === s.code ? 'active' : ''} ${s.code === 'H' || s.code === 'D' ? 'red' : ''}"
-        data-suit="${s.code}"
-      >${s.symbol}</button>
-    `
-  ).join('');
-
-  const ranksHTML = RANKS.map((r) => {
-    const isSelected =
-      state.armedCard.suitCode === state.pickerSuit && state.armedCard.rankCode === r.code;
-    return `
-      <button
-        type="button"
-        class="cp-rank ${isSelected ? 'active' : ''}"
-        data-rank="${r.code}"
-      >${r.label}</button>
-    `;
-  }).join('');
-
-  return `
-    <div class="s-row">
-      <div class="cp-header">
-        <label>Carte armée (2 taps)</label>
-        <span class="cp-armed-label" id="armedCardText">Armée : ${state.armedCard.label}</span>
-      </div>
-      <div class="cp-suits">${suitsHTML}</div>
-      <div class="cp-ranks">${ranksHTML}</div>
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Dos Bicycle</label>
-      <div class="s-back-toggle">
-        <button type="button" class="s-back-btn red ${settings.cardBackColor === 'red' ? 'active' : ''}" data-back="red">Rouge</button>
-        <button type="button" class="s-back-btn blue ${settings.cardBackColor === 'blue' ? 'active' : ''}" data-back="blue">Bleu</button>
-      </div>
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Carte plein écran</label>
-      <select class="s-select s-w-md" id="sCardStartSide">
-        <option value="back" ${settings.cardStartSide === 'back' ? 'selected' : ''}>Dos d'abord (tap = révèle + gravité)</option>
-        <option value="front" ${settings.cardStartSide === 'front' ? 'selected' : ''}>Face d'abord</option>
-      </select>
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Gravité lourde dans l'écran</label>
-      <input type="checkbox" id="sCardGravity" ${settings.cardGravity !== false ? 'checked' : ''} />
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Secousse magique (fausse → vraie)</label>
-      <input type="checkbox" id="sShakeChange" ${settings.cardShakeChange ? 'checked' : ''} />
-    </div>
-    ${
-      settings.cardShakeChange
-        ? `
-      <div class="s-row s-row-inline">
-        <label>Fausse carte avant secousse</label>
-        <select class="s-select s-w-md" id="sDecoyCard">
-          ${['3C', '7S', '4D', '9C', 'JS', '2D']
-            .map((id) => {
-              const c = getCardById(id);
-              return `<option value="${id}" ${settings.decoyCardId === id ? 'selected' : ''}>${c.label}</option>`;
-            })
-            .join('')}
-        </select>
-      </div>`
-        : ''
-    }
-    <div class="s-row">
-      <label>Taille carte (${settings.cardScalePct || 100}% — ratio poker 63×88)</label>
-      <input class="s-range" type="range" min="80" max="115" step="1" id="sCardScale" value="${settings.cardScalePct || 100}" />
-    </div>
-  `;
-}
-
-function renderTrickSpecificSettings() {
-  if (settings.activeTrick === 'passcode') {
-    return `
-      ${
-        settings.lastEnteredCode
-          ? `
-        <div class="s-row s-row-inline">
-          <label>Dernier code saisi (peek)</label>
-          <span class="s-badge-code">${escapeHTML(settings.lastEnteredCode)}</span>
-        </div>`
-          : ''
-      }
-      <div class="s-row">
-        <label>Après déverrouillage</label>
-        <select class="s-select" id="sUnlockMode">
-          <option value="homescreen" ${settings.unlockMode === 'homescreen' ? 'selected' : ''}>Écran d'accueil réaliste</option>
-          <option value="card" ${settings.unlockMode === 'card' ? 'selected' : ''}>Photo de carte plein écran</option>
-        </select>
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Longueur du code</label>
-        <select class="s-select s-w-sm" id="sPassLen">
-          <option value="6" ${Number(settings.passcodeLength) === 6 ? 'selected' : ''}>6 chiffres</option>
-          <option value="4" ${Number(settings.passcodeLength) === 4 ? 'selected' : ''}>4 chiffres</option>
-        </select>
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Déverrouiller à l'essai n°</label>
-        <select class="s-select s-w-sm" id="sAttempt">
-          <option value="1" ${Number(settings.unlockOnAttempt) === 1 ? 'selected' : ''}>1er essai</option>
-          <option value="2" ${Number(settings.unlockOnAttempt) === 2 ? 'selected' : ''}>2e essai</option>
-          <option value="3" ${Number(settings.unlockOnAttempt) === 3 ? 'selected' : ''}>3e essai</option>
-        </select>
-      </div>
-      ${
-        settings.unlockMode === 'homescreen'
-          ? `
-        <div class="s-row">
-          <label>Capture d'accueil perso (optionnel)</label>
-          <input class="s-input" type="file" accept="image/*" id="sHomeUpload" />
-          ${
-            state.customHomeImage
-              ? `<button class="s-action" type="button" id="btnClearHomeImg">Utiliser capture par défaut</button>`
-              : ''
-          }
-        </div>`
-          : ''
-      }
-    `;
-  }
-
-  if (settings.activeTrick === 'airdrop') {
-    return `
-      <div class="s-row">
-        <label>Expéditeur AirDrop</label>
-        <input class="s-input" id="sSenderName" value="${escapeHTML(settings.senderName)}" placeholder="Inconnu" />
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Miniature à droite</label>
-        <select class="s-select s-w-md" id="sAirDropThumb">
-          <option value="blur" ${settings.airdropThumbMode === 'blur' ? 'selected' : ''}>Floutée sombre (zéro spoil)</option>
-          <option value="doc" ${settings.airdropThumbMode === 'doc' ? 'selected' : ''}>Icône IMG_4821.JPG</option>
-          <option value="card" ${settings.airdropThumbMode === 'card' ? 'selected' : ''}>Carte visible</option>
-        </select>
-      </div>
-      <div class="s-row">
-        <label>Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})</label>
-        <input class="s-range" type="range" min="0.5" max="3.5" step="0.1" id="sMotion" value="${settings.motionThreshold}" />
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Délai secours (appui long torche)</label>
-        <select class="s-select s-w-sm" id="sBackupDelay">
-          ${[1, 3, 5, 8, 12]
-            .map(
-              (s) => `<option value="${s}" ${Number(settings.backupDelaySec) === s ? 'selected' : ''}>${s} s</option>`
-            )
-            .join('')}
-        </select>
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Veille Always-On (assombri)</label>
-        <input type="checkbox" id="sAodStandby" ${settings.aodStandby ? 'checked' : ''} />
-      </div>
-    `;
-  }
-
-  if (settings.activeTrick === 'call') {
-    return `
-      <div class="s-row">
-        <label>Nom affiché</label>
-        <input class="s-input" id="sCallerName" value="${escapeHTML(settings.callerName)}" placeholder="Numéro masqué" />
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Délai secours (appui long torche)</label>
-        <select class="s-select s-w-sm" id="sCallDelay">
-          ${[3, 5, 7, 10, 15, 25]
-            .map(
-              (s) => `<option value="${s}" ${Number(settings.callDelaySec) === s ? 'selected' : ''}>${s} s</option>`
-            )
-            .join('')}
-        </select>
-      </div>
-      <div class="s-row">
-        <label>Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})</label>
-        <input class="s-range" type="range" min="0.5" max="3.5" step="0.1" id="sMotion" value="${settings.motionThreshold}" />
-      </div>
-      <div class="s-row">
-        <label>Phrase vocale ({card} = carte armée)</label>
-        <textarea class="s-input s-textarea" id="sCallTemplate" rows="2">${escapeHTML(settings.callLineTemplate)}</textarea>
-      </div>
-      <div class="s-row s-row-inline">
-        <label>Veille Always-On (assombri)</label>
-        <input type="checkbox" id="sAodStandby" ${settings.aodStandby ? 'checked' : ''} />
-      </div>
-    `;
-  }
-
-  return `
-    <div class="s-row">
-      <label>Texte initial de la note</label>
-      <textarea class="s-input s-textarea" id="sNoteText" rows="3">${escapeHTML(settings.noteText)}</textarea>
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Style d'auto-correction</label>
-      <select class="s-select s-w-md" id="sNoteStyle">
-        <option value="retype" ${settings.noteStyle === 'retype' ? 'selected' : ''}>Réécriture (efface + tape)</option>
-        <option value="strike" ${settings.noteStyle === 'strike' ? 'selected' : ''}>Barré + remplacement</option>
-      </select>
-    </div>
-    <div class="s-row s-row-inline">
-      <label>Délai avant correction</label>
-      <select class="s-select s-w-sm" id="sNoteDelay">
-        ${[1, 2, 3, 5, 8]
-          .map(
-            (s) => `<option value="${s}" ${Number(settings.noteDelaySec) === s ? 'selected' : ''}>${s} s</option>`
-          )
-          .join('')}
-      </select>
-    </div>
-  `;
-}
-
-function renderSettingsDrawer() {
-  if (!state.settingsOpen) return '';
-  const tricks = [
-    ['passcode', 'Code'],
-    ['airdrop', 'AirDrop'],
-    ['call', 'Appel'],
-    ['notes', 'Notes']
-  ];
-
-  const primaryLabel =
-    settings.activeTrick === 'passcode'
-      ? 'Ouvrir écran Code'
-      : settings.activeTrick === 'notes'
-        ? 'Ouvrir Notes'
-        : settings.aodStandby
-          ? 'Mettre en veille AOD'
-          : 'Mettre en place';
-
-  const secondaryTestLabel =
-    settings.activeTrick === 'airdrop'
-      ? 'Tester dans 3s'
-      : settings.activeTrick === 'call'
-        ? 'Sonner dans 3s'
-        : settings.activeTrick === 'notes'
-          ? 'Corriger dans 3s'
-          : 'Réinitialiser';
-
-  return `
-    <div class="settings-backdrop" id="settingsBackdrop">
-      <div class="settings-sheet" id="settingsSheet">
-        <div class="sheet-grabber-zone" id="sheetGrabber">
-          <div class="sheet-grabber"></div>
-        </div>
-        <div class="settings-header">
-          <h2>VOID</h2>
-          <button class="s-btn-close" id="closeSettings" type="button">Fermer</button>
-        </div>
-
-        <div class="s-segmented" role="tablist">
-          ${tricks
-            .map(
-              ([id, label]) => `
-            <button
-              type="button"
-              class="s-seg-btn ${settings.activeTrick === id ? 'active' : ''}"
-              data-trick="${id}"
-            >${label}</button>`
-            )
-            .join('')}
-        </div>
-
-        ${renderCardPickerHTML()}
-        ${renderTrickSpecificSettings()}
-
-        <div class="s-row s-row-inline s-divider-top">
-          <label>Point témoin capteur (<span id="motionStageLabel">${motionStatusLabel()}</span>)</label>
-          <input type="checkbox" id="sShowDot" ${settings.showArmDot ? 'checked' : ''} />
-        </div>
-        <div class="s-row s-row-inline">
-          <label>Fausse barre statut en PWA</label>
-          <input type="checkbox" id="sForceBar" ${settings.forceCustomStatusBar ? 'checked' : ''} />
-        </div>
-
-        <div class="s-grid">
-          <button class="s-action" type="button" id="btnToggleMotion">
-            ${state.motionStatus === 'armed' ? 'Couper capteur' : 'Activer capteur choc'}
-          </button>
-          <button class="s-action" type="button" id="btnSecondaryTest">${secondaryTestLabel}</button>
-        </div>
-        <button class="s-action primary s-full" type="button" id="btnPrimarySetup">${primaryLabel}</button>
-      </div>
-    </div>
-  `;
-}
-
+// Only useful in Safari, where the "Notes" home-screen shortcut gets created
 function syncPresetURLAndIcon() {
-  const isNotesPreset =
+  if (isStandalonePWA()) return;
+  const inNotes =
     state.screen === 'notes' ||
     state.screen === 'noteEditor' ||
     (settings.activeTrick === 'notes' && state.screen !== 'unlocked');
-
-  const urlScreen =
-    state.screen === 'call' || state.screen === 'cardReveal' ? 'lock' : state.screen;
-  const params = new URLSearchParams();
-  params.set('trick', settings.activeTrick);
-  params.set('screen', urlScreen);
-  const nextSearch = `?${params.toString()}`;
-  if (window.location.search !== nextSearch) {
+  const search = inNotes ? '?trick=notes&screen=notes' : '';
+  if (window.location.search !== search) {
     try {
-      window.history.replaceState(null, '', `${window.location.pathname}${nextSearch}`);
+      window.history.replaceState(null, '', `${window.location.pathname}${search}`);
     } catch {
       // ignore history errors
     }
   }
-
-  const desiredTitle = isNotesPreset ? 'Notes' : 'VOID';
-  const desiredIcon = isNotesPreset ? './icon-notes.png' : './icon-void.png';
-  if (document.title !== desiredTitle) document.title = desiredTitle;
-  const metaTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-  if (metaTitle && metaTitle.getAttribute('content') !== desiredTitle) {
-    metaTitle.setAttribute('content', desiredTitle);
-  }
-  const touchIcon = document.getElementById('appleTouchIcon');
-  if (touchIcon && touchIcon.getAttribute('href') !== desiredIcon) {
-    touchIcon.setAttribute('href', desiredIcon);
-  }
+  const title = inNotes ? 'Notes' : 'VOID';
+  if (document.title !== title) document.title = title;
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', title);
+  $('appleTouchIcon')?.setAttribute('href', inNotes ? './icon-notes.png' : './icon-void.png');
 }
+
+// ---------------------------------------------------------------- power & motion
 
 const power = new PowerLifecycle({
   onResume: () => {
-    refreshLockClock();
+    refreshClock();
+    updateWeather();
     // Silently re-arm motion sensor if it was armed before switching apps
-    if (state.motionStatus === 'armed' && !motionTrigger.running) {
-      motionTrigger.start();
-    }
+    if (state.motionStatus === 'armed' && !motionTrigger.running) motionTrigger.start();
     syncWakeLock();
   },
-  onPause: () => {
-    suspendAudio();
+  onPause: () => suspendAudio()
+});
+
+// The card is shown by its own screen, or as the "Photo" right after the passcode
+function showsCard() {
+  return state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card');
+}
+
+function syncWakeLock() {
+  power.setWakeLock(
+    state.motionStatus === 'armed' ||
+      state.aodDimmed ||
+      showsCard() ||
+      ['call', 'noteEditor'].includes(state.screen)
+  );
+}
+
+const motionTrigger = new MotionTriggerEngine({
+  getThreshold: () => Number(settings.motionThreshold) || 1.35,
+  getStabilize: () => settings.motionStabilize !== false,
+  onStatusChange: (stage) => {
+    state.motionStatus = stage;
+    updateArmDot();
+    syncWakeLock();
+    menu?.refresh();
+  },
+  onTrigger: () => {
+    if (menu.isOpen()) return;
+    if (settings.activeTrick === 'airdrop' && state.screen === 'lock' && !state.airdropVisible) {
+      triggerAirDrop();
+    } else if (settings.activeTrick === 'call' && state.screen === 'lock') {
+      triggerCall();
+    } else if (settings.activeTrick === 'notes' && state.screen === 'noteEditor') {
+      triggerNoteCorrection();
+    }
   }
 });
 
-function syncWakeLock() {
-  const keepAwake =
-    state.motionStatus === 'armed' ||
-    state.aodDimmed ||
-    state.screen === 'cardReveal' ||
-    state.screen === 'call' ||
-    state.screen === 'noteEditor';
-  power.setWakeLock(keepAwake);
+function clearPendingTimers() {
+  clearTimeout(state.backupTimer);
+  clearTimeout(state.callDelayTimer);
+  clearTimeout(state.noteDelayTimer);
+  state.noteTimers.forEach((id) => clearTimeout(id));
+  state.noteTimers = [];
+}
+
+// ---------------------------------------------------------------- rendering
+
+function getDecoyCard() {
+  const id = settings.decoyCardId || '3C';
+  if (id === state.armedCard.id) return getCardById(id === '3C' ? '7S' : '3C');
+  return getCardById(id);
+}
+
+function noteTime() {
+  const today = new Date().toDateString();
+  if (new Date(settings.noteStampAt || 0).toDateString() !== today) {
+    settings.noteStampAt = Date.now();
+    saveSettings(settings);
+  }
+  return formatClock(new Date(settings.noteStampAt));
+}
+
+function currentNoteText() {
+  if (state.openNoteId === 'magic') return state.liveNoteText;
+  if (state.openNoteId === 'new') return state.draftNote;
+  return FILLER_NOTES.find((n) => n.id === state.openNoteId)?.body || '';
+}
+
+function viewHTML() {
+  if (showsCard()) {
+    return renderCardRevealStage({
+      card: state.armedCard,
+      decoyCard: getDecoyCard(),
+      shakeChange: Boolean(settings.cardShakeChange),
+      backColor: settings.cardBackColor || 'red',
+      startSide: settings.cardStartSide || 'back',
+      scalePct: settings.cardScalePct || 100,
+      homeIndicatorHTML
+    });
+  }
+  const chrome = { statusBarHTML, homeIndicatorHTML };
+  switch (state.screen) {
+    case 'lock':
+      return renderLockView({ ...chrome, aodDimmed: state.aodDimmed });
+    case 'passcode':
+      return renderPasscodeView({ ...chrome, length: passcodeLength() });
+    case 'unlocked':
+      return renderHomeView({ customImage: state.customHomeImage, weather: state.weather });
+    case 'call':
+      return renderCallView({ ...chrome, settings, state });
+    case 'notes':
+      return renderNotesListView({ ...chrome, liveNoteText: state.liveNoteText, noteTime: noteTime() });
+    case 'noteEditor':
+      return renderNoteEditorView({ ...chrome, text: currentNoteText() });
+    default:
+      return '';
+  }
 }
 
 let cleanupCardReveal = null;
 
-function render() {
-  if (cleanupCardReveal) {
-    cleanupCardReveal();
-    cleanupCardReveal = null;
-  }
-  syncPresetURLAndIcon();
-  syncWakeLock();
-  const blurred = state.screen === 'passcode' || state.screen === 'call' ? 'blurred' : '';
-  let content = '';
-  if (state.screen === 'lock') content = renderLockView();
-  else if (state.screen === 'passcode') content = renderPasscodeView();
-  else if (state.screen === 'unlocked') content = renderUnlockedView();
-  else if (state.screen === 'cardReveal') content = renderCardRevealView();
-  else if (state.screen === 'call') {
-    content = renderCallView({ statusBarHTML, homeIndicatorHTML, settings, state });
-  } else if (state.screen === 'notes') {
-    content = renderNotesListView({
-      statusBarHTML,
-      homeIndicatorHTML,
-      liveNoteText: state.liveNoteText
-    });
-  } else if (state.screen === 'noteEditor') {
-    content = renderNoteEditorView({
-      statusBarHTML,
-      homeIndicatorHTML,
-      liveNoteText: state.liveNoteText,
-      isEditing: state.noteEditing
-    });
-  }
-
-  app.innerHTML = `
-    <div class="phone-shell">
-      <div class="wallpaper ${blurred} ${state.screen === 'lock' && state.aodDimmed ? 'is-aod' : ''}" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
-      <div class="arm-dot ${settings.showArmDot && state.motionStatus === 'armed' ? 'visible' : ''}" id="armDot"></div>
-      ${content}
-      ${renderSettingsDrawer()}
-    </div>
-  `;
-  bindEvents();
-  refreshLockClock();
+function syncWallpaper() {
+  wallpaper.style.filter = '';
+  wallpaper.classList.toggle('blurred', state.screen === 'passcode' || state.screen === 'call');
+  wallpaper.classList.toggle('is-aod', state.screen === 'lock' && state.aodDimmed);
 }
 
-function openPasscodeScreen() {
-  unlockAudio();
-  state.screen = 'passcode';
-  state.aodDimmed = false;
-  state.enteredDigits = '';
-  state.passcodeAttempts = 0;
-  state.passcodeShake = false;
-  state.passcodeBusy = false;
-  render();
+function render(transition = 'none', opts) {
+  cleanupCardReveal?.();
+  cleanupCardReveal = null;
+  syncPresetURLAndIcon();
+  syncWakeLock();
+  syncWallpaper();
+  const root = screens.show(viewHTML(), transition, opts);
+  bindScreen(root);
+  refreshClock();
+}
+
+function go(screen, transition, opts) {
+  state.screen = screen;
+  render(transition, opts);
+}
+
+// ---------------------------------------------------------------- AirDrop (#8)
+
+function mountAirDrop(lockEl, animate) {
+  const card = document.createElement('div');
+  card.className = 'airdrop-card';
+  card.id = 'airdropCard';
+  card.innerHTML = airdropCardHTML(settings, state.armedCard);
+  lockEl.appendChild(card);
+  $('lockNotif')?.classList.add('is-hidden');
+
+  if (animate) {
+    card.animate(
+      [
+        { opacity: 0, transform: 'translate3d(0, 60px, 0) scale(0.9)' },
+        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
+      ],
+      { duration: 460, easing: 'cubic-bezier(0.22, 1.2, 0.36, 1)' }
+    );
+  }
+
+  card.querySelector('#airdropDecline').addEventListener('click', () => {
+    motionTrigger.stop();
+    state.airdropVisible = false;
+    card.style.pointerEvents = 'none';
+    card.removeAttribute('id');
+    card
+      .animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0, 40px, 0) scale(0.94)' }], {
+        duration: 240,
+        easing: 'ease-in',
+        fill: 'forwards'
+      })
+      .finished.then(() => {
+        card.remove();
+        $('lockNotif')?.classList.remove('is-hidden');
+      });
+  });
+
+  card.querySelector('#airdropAccept').addEventListener('click', () => {
+    unlockAudio();
+    motionTrigger.stop();
+    MotionTriggerEngine.requestPermissionIfNeeded();
+    state.airdropVisible = false;
+    go('cardReveal', 'card');
+  });
 }
 
 function triggerAirDrop() {
-  unlockAudio();
   clearTimeout(state.backupTimer);
   motionTrigger.stop();
-  state.aodDimmed = false;
-  state.screen = 'lock';
-  state.airdropVisible = true;
   playAirDropChime();
-  render();
+  state.airdropVisible = true;
+  state.aodDimmed = false;
+
+  const lockEl = state.screen === 'lock' && screens.current?.querySelector('.lock-screen');
+  if (!lockEl) return go('lock', 'fade');
+
+  // Wake the standby screen in place, then slide the sheet in
+  lockEl.classList.remove('is-aod');
+  lockEl.style.transform = '';
+  lockEl.style.opacity = '';
+  syncWallpaper();
+  syncWakeLock();
+  mountAirDrop(lockEl, true);
 }
+
+// ---------------------------------------------------------------- Lock screen
+
+function bindSwipeToUnlock(lockEl) {
+  let dragging = false;
+  let startY = 0;
+  let dy = 0;
+  let cancelSpring = null;
+  const samples = [];
+
+  const apply = (value) => {
+    dy = value;
+    const progress = Math.min(1, Math.max(0, -value / 240));
+    lockEl.style.transform = `translate3d(0, ${value}px, 0)`;
+    lockEl.style.opacity = String(1 - progress * 0.4);
+    wallpaper.style.transition = 'none';
+    wallpaper.style.filter = `brightness(${1 - progress * (1 - PASSCODE_DIM)})`;
+  };
+  const rest = () => {
+    lockEl.style.transform = '';
+    lockEl.style.opacity = '';
+    wallpaper.style.filter = '';
+    wallpaper.style.transition = '';
+    dy = 0;
+  };
+
+  lockEl.addEventListener('pointerdown', (e) => {
+    if (state.airdropVisible || state.aodDimmed || e.target.closest('button')) return;
+    cancelSpring?.();
+    dragging = true;
+    startY = e.clientY - dy;
+    samples.length = 0;
+    samples.push({ y: e.clientY, t: performance.now() });
+    lockEl.setPointerCapture(e.pointerId);
+  });
+
+  lockEl.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    if (isMultiTouch()) {
+      dragging = false;
+      rest();
+      return;
+    }
+    const raw = e.clientY - startY;
+    if (Math.abs(raw) < 8 && dy === 0) return;
+    apply(raw > 0 ? rubberband(raw, 400, 0.28) : raw);
+    samples.push({ y: e.clientY, t: performance.now() });
+    while (samples.length > 5) samples.shift();
+  });
+
+  const end = () => {
+    if (!dragging) return;
+    dragging = false;
+    const first = samples[0];
+    const last = samples[samples.length - 1];
+    const dt = (last.t - first.t) / 1000;
+    const velocity = dt > 0.005 ? (last.y - first.y) / dt : 0;
+
+    if (dy < 0 && dy + projectMomentum(velocity, 0.992) < -115) {
+      wallpaper.style.transition = '';
+      openPasscodeScreen(dy);
+    } else if (dy !== 0) {
+      cancelSpring = runSpring({
+        from: dy,
+        to: 0,
+        velocity,
+        damping: 0.88,
+        response: 0.34,
+        onUpdate: apply,
+        onComplete: rest
+      });
+    }
+  };
+  lockEl.addEventListener('pointerup', end);
+  lockEl.addEventListener('pointercancel', end);
+}
+
+function bindTorch(button) {
+  if (!button) return;
+  let timer = null;
+  const release = () => clearTimeout(timer);
+
+  // A real iPhone ignores a short tap here. A long press silently arms the backup delay.
+  button.addEventListener('pointerdown', () => {
+    unlockAudio();
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (settings.activeTrick === 'airdrop') {
+        clearTimeout(state.backupTimer);
+        state.backupTimer = setTimeout(triggerAirDrop, (Number(settings.backupDelaySec) || 3) * 1000);
+      } else if (settings.activeTrick === 'call') {
+        clearTimeout(state.callDelayTimer);
+        state.callDelayTimer = setTimeout(triggerCall, (Number(settings.callDelaySec) || 7) * 1000);
+      }
+    }, 450);
+  });
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('pointerleave', release);
+}
+
+function bindLock(root) {
+  const lockEl = root.querySelector('.lock-screen');
+  bindSwipeToUnlock(lockEl);
+  bindTorch($('torchBtn'));
+
+  lockEl.addEventListener('click', () => {
+    if (!state.aodDimmed) return;
+    state.aodDimmed = false;
+    lockEl.classList.remove('is-aod');
+    syncWallpaper();
+    syncWakeLock();
+  });
+
+  $('cameraBtn').addEventListener('click', () => {
+    unlockAudio();
+    if (settings.activeTrick === 'notes') go('notes', 'fade');
+  });
+
+  if (state.airdropVisible) mountAirDrop(lockEl, false);
+}
+
+// ---------------------------------------------------------------- Passcode (#9)
+
+function passcodeLength() {
+  return Number(settings.passcodeLength) === 4 ? 4 : 6;
+}
+
+function openPasscodeScreen(fromY = 0) {
+  unlockAudio();
+  state.aodDimmed = false;
+  state.enteredDigits = '';
+  state.passcodeAttempts = 0;
+  state.passcodeBusy = false;
+  go('passcode', 'unlock-up', { fromY });
+}
+
+function syncPasscodeDOM() {
+  $('passcodeDots')
+    ?.querySelectorAll('.p-dot')
+    .forEach((dot, i) => dot.classList.toggle('filled', i < state.enteredDigits.length));
+  const right = $('passcodeRightAction');
+  if (right) right.textContent = state.enteredDigits.length > 0 ? 'Effacer' : 'Annuler';
+}
+
+function handleDigitPress(digit) {
+  if (state.passcodeBusy || isMultiTouch()) return;
+  unlockAudio();
+  playKeyClick();
+  const length = passcodeLength();
+  if (state.enteredDigits.length >= length) return;
+
+  state.enteredDigits += digit;
+  syncPasscodeDOM();
+  if (state.enteredDigits.length < length) return;
+
+  state.passcodeBusy = true;
+  settings.lastEnteredCode = state.enteredDigits;
+  saveSettings(settings);
+  state.passcodeAttempts += 1;
+
+  if (state.passcodeAttempts < (Number(settings.unlockOnAttempt) || 2)) {
+    setTimeout(() => {
+      const dots = $('passcodeDots');
+      dots?.classList.add('shake');
+      setTimeout(() => {
+        dots?.classList.remove('shake');
+        state.enteredDigits = '';
+        state.passcodeBusy = false;
+        syncPasscodeDOM();
+      }, 480);
+    }, 110);
+  } else {
+    setTimeout(() => {
+      state.enteredDigits = '';
+      state.passcodeBusy = false;
+      go('unlocked', settings.unlockMode === 'card' ? 'card' : 'zoom-home');
+    }, 140);
+  }
+}
+
+function bindPasscode(root) {
+  root.querySelectorAll('.key-btn[data-digit]').forEach((button) => {
+    const release = () => setTimeout(() => button.classList.remove('lit'), 40);
+    button.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      button.classList.add('lit');
+      handleDigitPress(button.dataset.digit);
+    });
+    button.addEventListener('pointerup', release);
+    button.addEventListener('pointerleave', release);
+    button.addEventListener('pointercancel', release);
+  });
+
+  $('passcodeRightAction').addEventListener('click', () => {
+    if (state.passcodeBusy) return;
+    if (state.enteredDigits.length > 0) {
+      state.enteredDigits = state.enteredDigits.slice(0, -1);
+      syncPasscodeDOM();
+    } else {
+      go('lock', 'drop-down');
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Home screen & card
+
+function bindHome() {
+  $('homeNotesIcon')?.addEventListener('click', (e) => {
+    unlockAudio();
+    const r = e.currentTarget.getBoundingClientRect();
+    state.notesOrigin = { left: r.left, top: r.top, width: r.width, height: r.height };
+    state.noteCorrecting = false;
+    state.noteCorrected = false;
+    go('notes', 'from-icon', { rect: state.notesOrigin });
+  });
+
+  // Double tap in the top-right corner locks the phone again
+  let lastTap = 0;
+  $('homeRelockZone')?.addEventListener('click', () => {
+    if (Date.now() - lastTap < 360) go('lock', 'fade');
+    lastTap = Date.now();
+  });
+}
+
+function bindCard() {
+  cleanupCardReveal = bindCardReveal({
+    realCard: state.armedCard,
+    decoyCard: getDecoyCard(),
+    shakeChange: Boolean(settings.cardShakeChange),
+    initialFlipped: (settings.cardStartSide || 'back') === 'back',
+    gravityEnabled: settings.cardGravity !== false,
+    onExitToLock: () => {
+      motionTrigger.stop();
+      clearPendingTimers();
+      state.airdropVisible = false;
+      go('lock', 'fade');
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Call (#1)
 
 function triggerCall() {
   unlockAudio();
@@ -827,961 +626,392 @@ function triggerCall() {
   clearInterval(state.callTimerId);
   motionTrigger.stop();
   stopPhoneLineAmbience();
-  state.aodDimmed = false;
-  state.airdropVisible = false;
-  state.screen = 'call';
-  state.callStatus = 'incoming';
-  state.callSeconds = 0;
-  state.speakerOn = false;
-  state.callMuted = false;
-  state.callSpeaking = false;
+  Object.assign(state, {
+    aodDimmed: false,
+    airdropVisible: false,
+    callStatus: 'incoming',
+    callSeconds: 0,
+    speakerOn: false,
+    callMuted: false,
+    callSpeaking: false
+  });
   startRingtone();
-  render();
+  go('call', 'fade');
+}
+
+function answerCall() {
+  if (state.screen !== 'call' || state.callStatus !== 'incoming') return;
+  stopRingtone();
+  state.callStatus = 'active';
+  state.callStartedAt = performance.now();
+  clearInterval(state.callTimerId);
+  state.callTimerId = setInterval(() => {
+    const elapsed = Math.max(0, Math.floor((performance.now() - state.callStartedAt) / 1000));
+    if (elapsed === state.callSeconds) return;
+    state.callSeconds = elapsed;
+    const timer = $('callTimer');
+    if (timer) timer.textContent = formatCallTimer(elapsed);
+  }, 250);
+  render('fade');
+}
+
+function endCall() {
+  clearInterval(state.callTimerId);
+  stopRingtone();
+  stopPhoneLineAmbience();
+  window.speechSynthesis?.cancel();
+  state.callSpeaking = false;
+  go('lock', 'fade');
 }
 
 function triggerShutterReveal() {
+  if (state.screen !== 'call') return;
   playShutterClick();
   const flash = document.createElement('div');
   flash.className = 'shutter-flash';
   document.body.appendChild(flash);
   setTimeout(() => flash.remove(), 260);
-  state.screen = 'cardReveal';
-  render();
+  go('cardReveal');
   setTimeout(() => playCallEndTone(), 350);
 }
 
-function scheduleNoteCorrection() {
+function bindCall(root) {
+  ['callDecline', 'callQuickMsg', 'callQuickRemind', 'callHangup'].forEach((id) =>
+    $(id)?.addEventListener('click', endCall)
+  );
+  $('callAccept')?.addEventListener('click', answerCall);
+  bindSlideToAnswer(
+    root.querySelector('#callSlider'),
+    root.querySelector('#callKnob'),
+    root.querySelector('#callSliderLabel'),
+    answerCall
+  );
+
+  $('callMuteBtn')?.addEventListener('click', (e) => {
+    state.callMuted = !state.callMuted;
+    e.currentTarget.classList.toggle('active', state.callMuted);
+  });
+
+  $('callSpeaker')?.addEventListener('click', (e) => {
+    state.speakerOn = !state.speakerOn;
+    e.currentTarget.classList.toggle('active', state.speakerOn);
+    if (!state.speakerOn || state.callSpeaking) return;
+    state.callSpeaking = true;
+    primeSpeech(); // iOS only lets speech start from the tap itself
+    setTimeout(() => {
+      if (state.screen !== 'call') return;
+      speakCardLine(state.armedCard, settings.callLineTemplate, () => {
+        state.callSpeaking = false;
+        clearInterval(state.callTimerId);
+        triggerShutterReveal();
+      });
+    }, 320);
+  });
+}
+
+// ---------------------------------------------------------------- Notes (#2)
+
+function scheduleNoteCorrection(delayMs) {
   clearTimeout(state.noteDelayTimer);
-  const delay = Math.max(0, Number(settings.noteDelaySec) || 3) * 1000;
-  state.noteDelayTimer = setTimeout(() => triggerNoteCorrection(), delay);
+  state.noteDelayTimer = setTimeout(
+    triggerNoteCorrection,
+    delayMs ?? (Number(settings.noteDelaySec) || 3) * 1000
+  );
+}
+
+function restoreCaret(el, position) {
+  const selection = window.getSelection();
+  if (!selection) return;
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let remaining = position;
+  let node;
+  while ((node = walker.nextNode())) {
+    if (remaining <= node.length) {
+      const range = document.createRange();
+      range.setStart(node, Math.max(0, remaining));
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      return;
+    }
+    remaining -= node.length;
+  }
 }
 
 function triggerNoteCorrection() {
-  if (state.noteCorrecting || state.noteCorrected) return;
-  const field = document.getElementById('noteEditorField');
+  if (state.noteCorrecting || state.noteCorrected || state.openNoteId !== 'magic') return;
+  const field = $('noteEditorField');
   if (!field) return;
   motionTrigger.stop();
 
-  const currentText = field.innerText || state.liveNoteText;
-  const mention = findLastCardMention(currentText);
+  const text = field.innerText || state.liveNoteText;
+  const mention = findLastCardMention(text);
   const replacement = cardWithArticle(state.armedCard);
+  const before = text.slice(0, mention ? mention.start : text.length);
+  const toDelete = mention ? mention.text : '';
+  const after = text.slice(mention ? mention.end : text.length);
+  const editing = document.activeElement === field;
 
   state.noteCorrecting = true;
-  field.blur();
 
   if (settings.noteStyle === 'strike') {
     playKeyClick();
-    if (mention) {
-      const before = escapeHTML(currentText.slice(0, mention.start));
-      const struck = escapeHTML(mention.text);
-      const after = escapeHTML(currentText.slice(mention.end));
-      field.innerHTML = `${before}<strike>${struck}</strike> <span class="note-autocorrect">${escapeHTML(replacement)}</span>${after}`;
-    } else {
-      field.innerHTML = `${escapeHTML(currentText)} <span class="note-autocorrect">${escapeHTML(replacement)}</span>`;
-    }
+    const struck = mention ? `<strike>${escapeHTML(toDelete)}</strike> ` : ' ';
+    field.innerHTML = `${escapeHTML(before)}${struck}<span class="note-autocorrect">${escapeHTML(replacement)}</span>${escapeHTML(after)}`;
     state.liveNoteText = field.innerText;
     state.noteCorrecting = false;
     state.noteCorrected = true;
     return;
   }
 
-  // 'retype' mode: backspace wrong card char-by-char, pause, retype new card
-  // Preserves focus and caret position cleanly if editor is focused
-  const restoreCaret = (el, charPos) => {
-    try {
-      const sel = window.getSelection();
-      if (!sel) return;
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      let remaining = charPos;
-      let node;
-      while ((node = walker.nextNode())) {
-        if (remaining <= node.length) {
-          const range = document.createRange();
-          range.setStart(node, Math.max(0, remaining));
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-          return;
-        }
-        remaining -= node.length;
-      }
-    } catch {
-      // ignore caret errors
-    }
+  // 'retype': backspace the wrong card one character at a time, then type the new one
+  const later = (fn, ms) => state.noteTimers.push(setTimeout(fn, ms));
+  let remaining = toDelete.length;
+  let typed = 0;
+
+  const type = () => {
+    if (!field.isConnected || !state.noteCorrecting) return;
+    typed += 1;
+    field.textContent = `${before}${replacement.slice(0, typed)}${after}`;
+    if (editing) restoreCaret(field, before.length + typed);
+    if (typed % 2 === 1) playKeyClick();
+    if (typed < replacement.length) return later(type, 48 + Math.random() * 60);
+    state.liveNoteText = `${before}${replacement}${after}`;
+    state.noteCorrecting = false;
+    state.noteCorrected = true;
   };
 
-  const targetStart = mention ? mention.start : currentText.length;
-  const targetEnd = mention ? mention.end : currentText.length;
-  const before = currentText.slice(0, targetStart);
-  const toDelete = mention ? mention.text : '';
-  const after = currentText.slice(targetEnd);
-
-  let delLen = toDelete.length;
-  let tick = 0;
-
-  const runType = () => {
-    let typeIdx = 0;
-    const typeStep = () => {
-      if (!document.getElementById('noteEditorField')) return;
-      typeIdx += 1;
-      const typed = replacement.slice(0, typeIdx);
-      field.innerHTML = `${escapeHTML(before)}<span class="note-typing">${escapeHTML(typed)}</span>${escapeHTML(after)}`;
-      if (state.noteEditing) restoreCaret(field, before.length + typeIdx);
-      if (typeIdx % 2 === 1) playKeyClick();
-      if (typeIdx < replacement.length) {
-        state.noteTimers.push(setTimeout(typeStep, 42));
-      } else {
-        state.liveNoteText = `${before}${replacement}${after}`;
-        state.noteCorrecting = false;
-        state.noteCorrected = true;
-        state.noteTimers.push(
-          setTimeout(() => {
-            const el = document.getElementById('noteEditorField');
-            if (el) {
-              el.textContent = state.liveNoteText;
-              if (state.noteEditing) restoreCaret(el, before.length + replacement.length);
-            }
-          }, 700)
-        );
-      }
-    };
-    typeStep();
+  const erase = () => {
+    if (!field.isConnected || !state.noteCorrecting) return;
+    if (remaining === 0) return later(type, 160);
+    remaining -= 1;
+    field.textContent = `${before}${toDelete.slice(0, remaining)}${after}`;
+    if (editing) restoreCaret(field, before.length + remaining);
+    if (remaining % 2 === 0) playDeleteClick();
+    later(erase, 42);
   };
 
-  const deleteStep = () => {
-    if (!document.getElementById('noteEditorField')) return;
-    if (delLen > 0) {
-      delLen -= 1;
-      tick += 1;
-      field.textContent = `${before}${toDelete.slice(0, delLen)}${after}`;
-      if (state.noteEditing) restoreCaret(field, before.length + delLen);
-      if (tick % 2 === 1) playDeleteClick();
-      state.noteTimers.push(setTimeout(deleteStep, 34));
-    } else {
-      state.noteTimers.push(setTimeout(runType, 120));
-    }
-  };
-
-  deleteStep();
+  erase();
 }
 
-function syncPasscodeDOM() {
-  const dotsEl = document.getElementById('passcodeDots');
-  if (dotsEl) {
-    const dotNodes = dotsEl.querySelectorAll('.p-dot');
-    dotNodes.forEach((dot, i) => {
-      dot.classList.toggle('filled', i < state.enteredDigits.length);
-    });
-    dotsEl.classList.toggle('shake', state.passcodeShake);
-  }
-  const rightBtn = document.getElementById('passcodeRightAction');
-  if (rightBtn) {
-    rightBtn.textContent = state.enteredDigits.length > 0 ? 'Effacer' : 'Annuler';
-  }
+function openNote(id) {
+  state.openNoteId = id;
+  state.noteCorrecting = false;
+  state.noteCorrected = false;
+  go('noteEditor', 'push');
 }
 
-function handleDigitPress(digit) {
-  if (state.passcodeBusy) return;
-  unlockAudio();
-  playKeyClick();
-  const targetLen = Number(settings.passcodeLength) === 4 ? 4 : 6;
-  if (state.enteredDigits.length >= targetLen) return;
-
-  state.enteredDigits += digit;
-  syncPasscodeDOM();
-
-  if (state.enteredDigits.length === targetLen) {
-    state.passcodeBusy = true;
-    settings.lastEnteredCode = state.enteredDigits;
-    saveSettings(settings);
-
-    state.passcodeAttempts += 1;
-    const unlockAt = Number(settings.unlockOnAttempt) || 2;
-
-    if (state.passcodeAttempts < unlockAt) {
-      setTimeout(() => {
-        state.passcodeShake = true;
-        syncPasscodeDOM();
-        setTimeout(() => {
-          state.passcodeShake = false;
-          state.enteredDigits = '';
-          state.passcodeBusy = false;
-          syncPasscodeDOM();
-        }, 420);
-      }, 90);
-    } else {
-      setTimeout(() => {
-        document.querySelector('.passcode-screen')?.classList.add('pc-out');
-        setTimeout(() => {
-          state.enteredDigits = '';
-          state.passcodeBusy = false;
-          state.screen = 'unlocked';
-          render();
-        }, 170);
-      }, 110);
-    }
-  }
+function bindNotesList(root) {
+  $('notesBack').addEventListener('click', () => {
+    const origin = state.notesOrigin;
+    state.notesOrigin = null;
+    if (origin) go('unlocked', 'close-to-icon', { rect: origin });
+    else go('lock', 'fade');
+  });
+  root.querySelectorAll('.note-row').forEach((row) => {
+    const note = FILLER_NOTES.find((n) => n.id === row.dataset.note);
+    if (note?.locked) return;
+    row.addEventListener('click', () => openNote(row.dataset.note));
+  });
+  $('notesNew').addEventListener('click', () => {
+    state.draftNote = '';
+    openNote('new');
+    $('noteEditorField')?.focus({ preventScroll: true });
+  });
 }
 
-function openSettings() {
+function setNoteText(value) {
+  if (state.openNoteId === 'magic') state.liveNoteText = value;
+  else if (state.openNoteId === 'new') state.draftNote = value;
+}
+
+function syncNoteButtons(text) {
+  const has = Boolean(text.trim());
+  $('noteShareBtn')?.classList.toggle('is-dim', !has);
+  $('noteEditorNew')?.classList.toggle('is-dim', !has);
+}
+
+function stopCorrection() {
   clearPendingTimers();
-  state.settingsOpen = true;
-  render();
+  state.noteCorrecting = false;
+  state.noteCorrected = false;
 }
 
-function bindHoldToOpenSettings(el, { onShortTap } = {}) {
-  if (!el) return;
-  let holdTimer = null;
-  let holdTriggered = false;
-  let tapCount = 0;
-  let tapReset = null;
+function bindNoteEditor() {
+  const field = $('noteEditorField');
+  const done = $('noteDoneBtn');
 
-  const startHold = (e) => {
-    if (e.cancelable) e.preventDefault();
-    unlockAudio();
-    holdTriggered = false;
-    clearTimeout(holdTimer);
-    holdTimer = setTimeout(() => {
-      holdTriggered = true;
-      openSettings();
-    }, 550);
-  };
-  const endHold = () => {
-    clearTimeout(holdTimer);
-    holdTimer = null;
-  };
+  field.addEventListener('focus', () => done.classList.remove('hidden'));
+  field.addEventListener('blur', () => done.classList.add('hidden'));
+  field.addEventListener('input', () => {
+    setNoteText(field.innerText);
+    state.noteCorrected = false;
+    syncNoteButtons(field.innerText);
+  });
+  done.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    field.blur();
+  });
 
-  el.addEventListener('pointerdown', startHold);
-  el.addEventListener('pointerup', endHold);
-  el.addEventListener('pointercancel', endHold);
-  el.addEventListener('pointerleave', endHold);
-
-  el.addEventListener('click', () => {
-    if (holdTriggered) {
-      holdTriggered = false;
-      return;
-    }
-    tapCount += 1;
-    clearTimeout(tapReset);
-    if (tapCount >= 3) {
-      tapCount = 0;
-      openSettings();
-      return;
-    }
-    tapReset = setTimeout(() => {
-      if (tapCount === 1) onShortTap?.();
-      tapCount = 0;
-    }, onShortTap ? 260 : 450);
+  $('noteEditorBack').addEventListener('click', () => {
+    stopCorrection();
+    go('notes', 'pop');
+  });
+  $('noteUndoBtn').addEventListener('click', () => {
+    stopCorrection();
+    if (state.openNoteId === 'magic') state.liveNoteText = settings.noteText;
+    field.textContent = currentNoteText();
+    syncNoteButtons(field.textContent);
+  });
+  $('noteEditorNew').addEventListener('click', () => {
+    stopCorrection();
+    state.openNoteId = 'new';
+    state.draftNote = '';
+    field.textContent = '';
+    syncNoteButtons('');
+    field.focus({ preventScroll: true });
+  });
+  // Short tap on ••• is the silent backup trigger
+  $('noteMenuBtn').addEventListener('click', () => {
+    if (!isMultiTouch()) scheduleNoteCorrection();
   });
 }
 
-function bindEvents() {
-  // Universal secret settings triggers
-  bindHoldToOpenSettings(document.getElementById('clockHoldArea'));
-  bindHoldToOpenSettings(document.getElementById('passcodeUrgence'));
-  bindHoldToOpenSettings(document.getElementById('notesMenu'));
-  bindHoldToOpenSettings(document.getElementById('noteMenuBtn'), {
-    onShortTap: () => scheduleNoteCorrection()
-  });
+// Keep the editor toolbar above the keyboard
+window.visualViewport?.addEventListener('resize', () => {
+  const keyboard = Math.max(0, window.innerHeight - window.visualViewport.height);
+  document.documentElement.style.setProperty('--keyboard', `${keyboard > 120 ? keyboard : 0}px`);
+});
 
-  // Tap on AOD dimmed lock screen wakes up smoothly
-  if (state.screen === 'lock' && state.aodDimmed) {
-    document.querySelector('.lock-screen')?.addEventListener('click', (e) => {
-      if (e.target.closest('#clockHoldArea')) return;
-      state.aodDimmed = false;
-      render();
-    });
-  }
-
-  // Torch button: normal tap toggles glow; 450ms hold arms silent backup timer (AirDrop / Call)
-  const torchBtn = document.getElementById('torchBtn');
-  if (torchBtn) {
-    let torchTimer = null;
-    let torchHeld = false;
-    const onTorchDown = (e) => {
-      if (e.cancelable) e.preventDefault();
-      unlockAudio();
-      torchHeld = false;
-      clearTimeout(torchTimer);
-      torchTimer = setTimeout(() => {
-        if (settings.activeTrick === 'airdrop') {
-          torchHeld = true;
-          clearTimeout(state.backupTimer);
-          const ms = Math.max(0, Number(settings.backupDelaySec) || 3) * 1000;
-          state.backupTimer = setTimeout(() => triggerAirDrop(), ms);
-        } else if (settings.activeTrick === 'call') {
-          torchHeld = true;
-          clearTimeout(state.callDelayTimer);
-          const ms = Math.max(0, Number(settings.callDelaySec) || 7) * 1000;
-          state.callDelayTimer = setTimeout(() => triggerCall(), ms);
-        }
-      }, 450);
-    };
-    const onTorchUp = () => {
-      clearTimeout(torchTimer);
-      if (!torchHeld) {
-        state.torchOn = !state.torchOn;
-        torchBtn.classList.toggle('torch-on', state.torchOn);
-      }
-    };
-    torchBtn.addEventListener('pointerdown', onTorchDown);
-    torchBtn.addEventListener('pointerup', onTorchUp);
-    torchBtn.addEventListener('pointercancel', () => clearTimeout(torchTimer));
-    torchBtn.addEventListener('pointerleave', () => clearTimeout(torchTimer));
-  }
-
-  // Camera button: subtle visual feedback; when Notes trick active, opens Notes quickly
-  document.getElementById('cameraBtn')?.addEventListener('click', () => {
-    unlockAudio();
-    if (settings.activeTrick === 'notes') {
-      state.screen = 'notes';
-      render();
-    }
-  });
-
-  // AirDrop buttons (one-shot: never re-arms automatically on stray table knocks)
-  document.getElementById('airdropDecline')?.addEventListener('click', () => {
-    motionTrigger.stop();
-    state.airdropVisible = false;
-    render();
-  });
-  document.getElementById('airdropAccept')?.addEventListener('click', () => {
-    unlockAudio();
-    motionTrigger.stop();
-    MotionTriggerEngine.requestPermissionIfNeeded();
-    state.airdropVisible = false;
-    state.screen = 'cardReveal';
-    render();
-  });
-
-  // Swipe-up 1:1 on Lock Screen → Passcode
-  const lockEl = document.querySelector('.lock-screen');
-  const wpEl = document.getElementById('wallpaperEl');
-  if (lockEl && !state.airdropVisible) {
-    let dragging = false;
-    let startY = 0;
-    let dy = 0;
-    const samples = [];
-    let cancelLockSpring = null;
-
-    const applyLockOffset = (val) => {
-      dy = val;
-      lockEl.style.transform = `translate3d(0, ${val}px, 0)`;
-      const progress = Math.min(1, Math.max(0, -val / 240));
-      lockEl.style.opacity = String(1 - progress * 0.45);
-      if (wpEl) {
-        wpEl.style.filter = `saturate(0.42) brightness(${0.78 - progress * 0.12}) contrast(1.08) hue-rotate(12deg)`;
-      }
-    };
-
-    lockEl.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('button') || e.target.closest('#clockHoldArea') || e.target.closest('#airdropCard')) return;
-      if (cancelLockSpring) cancelLockSpring();
-      dragging = true;
-      startY = e.clientY;
-      samples.length = 0;
-      samples.push({ y: e.clientY, t: performance.now() });
-    });
-
-    lockEl.addEventListener('pointermove', (e) => {
-      if (!dragging) return;
-      const raw = e.clientY - startY;
-      if (Math.abs(raw) < 10 && dy === 0) return;
-      const offset = raw > 0 ? rubberband(raw, 400, 0.28) : raw;
-      applyLockOffset(offset);
-      samples.push({ y: e.clientY, t: performance.now() });
-      while (samples.length > 5) samples.shift();
-    });
-
-    const endLockDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      let velocity = 0;
-      if (samples.length >= 2) {
-        const dt = (samples[samples.length - 1].t - samples[0].t) / 1000;
-        if (dt > 0.005) velocity = (samples[samples.length - 1].y - samples[0].y) / dt;
-      }
-      const projected = dy + projectMomentum(velocity, 0.992);
-      if (projected < -115) {
-        openPasscodeScreen();
-      } else if (dy !== 0) {
-        cancelLockSpring = runSpring({
-          from: dy,
-          to: 0,
-          velocity,
-          damping: 0.88,
-          response: 0.34,
-          onUpdate: applyLockOffset,
-          onComplete: () => {
-            lockEl.style.transform = '';
-            lockEl.style.opacity = '';
-            if (wpEl) wpEl.style.filter = '';
-          }
-        });
-      }
-    };
-
-    lockEl.addEventListener('pointerup', endLockDrag);
-    lockEl.addEventListener('pointercancel', endLockDrag);
-  }
-
-  // Passcode keypad — zero-rebuild DOM updates + juicy 340ms iOS glass decay
-  document.querySelectorAll('.key-btn[data-digit]').forEach((btn) => {
-    const press = (e) => {
-      e.preventDefault();
-      btn.classList.add('lit');
-      handleDigitPress(btn.dataset.digit);
-    };
-    const release = () => {
-      setTimeout(() => btn.classList.remove('lit'), 40);
-    };
-    btn.addEventListener('pointerdown', press);
-    btn.addEventListener('pointerup', release);
-    btn.addEventListener('pointerleave', release);
-    btn.addEventListener('pointercancel', release);
-  });
-
-  document.getElementById('passcodeRightAction')?.addEventListener('click', () => {
-    if (state.passcodeBusy) return;
-    if (state.enteredDigits.length > 0) {
-      state.enteredDigits = state.enteredDigits.slice(0, -1);
-      syncPasscodeDOM();
-    } else {
-      state.screen = 'lock';
-      state.enteredDigits = '';
-      render();
-    }
-  });
-
-  // Tactile Bicycle Card Reveal (3-act: Back -> Tap flip + Heavy Gravity -> Shake-to-Change -> Drag & Pull-out)
-  if (state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card')) {
-    cleanupCardReveal = bindCardReveal({
-      realCard: state.armedCard,
-      decoyCard: getDecoyCard(),
-      shakeChange: Boolean(settings.cardShakeChange),
-      initialFlipped: (settings.cardStartSide || 'back') === 'back',
-      gravityEnabled: settings.cardGravity !== false,
-      onExitToLock: () => {
-        motionTrigger.stop();
-        clearPendingTimers();
-        state.airdropVisible = false;
-        state.screen = 'lock';
-        render();
-      },
-      onOpenSettings: () => openSettings()
-    });
-  }
-
-  // Home screen: Notes icon opens Notes with authentic iOS 26 zoom-from-icon animation
-  document.getElementById('homeNotesIcon')?.addEventListener('click', (e) => {
-    unlockAudio();
-    const iconRect = e.currentTarget.getBoundingClientRect();
-    const shell = document.querySelector('.phone-shell');
-    const shellRect = shell?.getBoundingClientRect() || {
-      left: 0,
-      top: 0,
-      width: window.innerWidth,
-      height: window.innerHeight
-    };
-    const homeEl = document.querySelector('.home-screen');
-    if (homeEl) homeEl.classList.add('is-launching-app');
-
-    // Morph Notes snapshot directly out of the icon rect
-    const startLeft = iconRect.left - shellRect.left;
-    const startTop = iconRect.top - shellRect.top;
-    const scaleX = iconRect.width / shellRect.width;
-    const scaleY = iconRect.height / shellRect.height;
-
-    state.notesOrigin = { startLeft, startTop, scaleX, scaleY };
-    state.notesLaunchAnim = true;
-    state.noteEditing = false;
-    state.noteCorrecting = false;
-    state.noteCorrected = false;
-
-    setTimeout(() => {
-      state.screen = 'notes';
-      render();
-      const notesEl = document.querySelector('.notes-screen');
-      if (notesEl) {
-        notesEl.style.transformOrigin = 'top left';
-        notesEl.style.transform = `translate3d(${startLeft}px, ${startTop}px, 0) scale(${scaleX}, ${scaleY})`;
-        notesEl.style.borderRadius = '28% / 14%';
-        notesEl.style.opacity = '0.25';
-        notesEl.style.overflow = 'hidden';
-        void notesEl.offsetWidth;
-        notesEl.classList.add('is-opening');
-        notesEl.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
-        notesEl.style.borderRadius = '0px';
-        notesEl.style.opacity = '1';
-        setTimeout(() => {
-          notesEl.classList.remove('is-opening');
-          notesEl.style.transform = '';
-          notesEl.style.transformOrigin = '';
-          notesEl.style.borderRadius = '';
-          notesEl.style.overflow = '';
-          state.notesLaunchAnim = false;
-        }, 440);
-      }
-    }, 55);
-  });
-
-  // Home screen top-right corner: hold 550ms → Settings, double-tap → Lock
-  const relockZone = document.getElementById('homeRelockZone');
-  if (relockZone) {
-    let holdTimer = null;
-    let held = false;
-    let lastTap = 0;
-
-    const down = (e) => {
-      if (e.cancelable) e.preventDefault();
-      held = false;
-      clearTimeout(holdTimer);
-      holdTimer = setTimeout(() => {
-        held = true;
-        openSettings();
-      }, 550);
-    };
-    const up = () => {
-      clearTimeout(holdTimer);
-      holdTimer = null;
-    };
-
-    relockZone.addEventListener('pointerdown', down);
-    relockZone.addEventListener('pointerup', up);
-    relockZone.addEventListener('pointercancel', up);
-    relockZone.addEventListener('pointerleave', up);
-
-    relockZone.addEventListener('click', () => {
-      if (held) {
-        held = false;
-        return;
-      }
-      const now = Date.now();
-      if (now - lastTap < 360) {
-        state.screen = 'lock';
-        render();
-      }
-      lastTap = now;
-    });
-  }
-
-  // Call (#1) handlers
-  const endCall = () => {
-    clearInterval(state.callTimerId);
-    stopRingtone();
-    stopPhoneLineAmbience();
-    state.callSpeaking = false;
-    state.screen = 'lock';
-    render();
+function bindScreen(root) {
+  if (showsCard()) return bindCard();
+  const binders = {
+    lock: bindLock,
+    passcode: bindPasscode,
+    unlocked: bindHome,
+    call: bindCall,
+    notes: bindNotesList,
+    noteEditor: bindNoteEditor
   };
-  document.getElementById('callDecline')?.addEventListener('click', endCall);
-  document.getElementById('callQuickMsg')?.addEventListener('click', endCall);
-  document.getElementById('callQuickRemind')?.addEventListener('click', endCall);
-  document.getElementById('callHangup')?.addEventListener('click', endCall);
+  binders[state.screen]?.(root);
+}
 
-  document.getElementById('callAccept')?.addEventListener('click', () => {
-    stopRingtone();
-    state.callStatus = 'active';
-    state.callSeconds = 0;
-    state.callStartedAt = performance.now();
-    state.speakerOn = false;
-    state.callMuted = false;
-    clearInterval(state.callTimerId);
-    state.callTimerId = setInterval(() => {
-      const elapsed = Math.max(0, Math.floor((performance.now() - state.callStartedAt) / 1000));
-      if (elapsed !== state.callSeconds) {
-        state.callSeconds = elapsed;
-        const timerEl = document.getElementById('callTimer');
-        if (timerEl) timerEl.textContent = formatCallTimer(state.callSeconds);
-      }
-    }, 250);
-    render();
-  });
+// ---------------------------------------------------------------- Settings menu
 
-  document.getElementById('callMuteBtn')?.addEventListener('click', () => {
-    state.callMuted = !state.callMuted;
-    document.getElementById('callMuteBtn')?.classList.toggle('active', state.callMuted);
+/** The ✓ button: put the phone in the starting position of the chosen routine. */
+function startRoutine({ arm = true } = {}) {
+  clearPendingTimers();
+  clearInterval(state.callTimerId);
+  Object.assign(state, {
+    airdropVisible: false,
+    enteredDigits: '',
+    passcodeAttempts: 0,
+    passcodeBusy: false,
+    notesOrigin: null,
+    noteCorrecting: false,
+    noteCorrected: false,
+    liveNoteText: settings.noteText
   });
+  const trick = settings.activeTrick;
+  state.aodDimmed = (trick === 'airdrop' || trick === 'call') && Boolean(settings.aodStandby);
+  // Called straight from the tap: iOS only grants motion access from a user gesture
+  if (arm && trick !== 'passcode') motionTrigger.start();
+  else motionTrigger.stop();
+  go(trick === 'notes' ? 'notes' : 'lock', 'fade');
+}
 
-  document.getElementById('callSpeaker')?.addEventListener('click', () => {
-    state.speakerOn = !state.speakerOn;
-    document.getElementById('callSpeaker')?.classList.toggle('active', state.speakerOn);
-    if (state.speakerOn && !state.callSpeaking) {
-      state.callSpeaking = true;
-      setTimeout(() => {
-        if (state.screen !== 'call') return;
-        speakCardLine(state.armedCard, settings.callLineTemplate, () => {
-          state.callSpeaking = false;
-          clearInterval(state.callTimerId);
-          triggerShutterReveal();
-        });
-      }, 320);
-    }
-  });
-
-  // Notes (#2) handlers
-  document.getElementById('notesBack')?.addEventListener('click', () => {
-    const notesEl = document.querySelector('.notes-screen');
-    if (notesEl && state.notesOrigin) {
-      const { startLeft, startTop, scaleX, scaleY } = state.notesOrigin;
-      notesEl.style.transformOrigin = 'top left';
-      notesEl.style.overflow = 'hidden';
-      notesEl.classList.add('is-closing');
-      void notesEl.offsetWidth;
-      notesEl.style.transform = `translate3d(${startLeft}px, ${startTop}px, 0) scale(${scaleX}, ${scaleY})`;
-      notesEl.style.borderRadius = '28% / 14%';
-      notesEl.style.opacity = '0';
-      setTimeout(() => {
-        state.screen = 'unlocked';
-        render();
-      }, 340);
-      return;
-    }
-    state.screen = 'lock';
-    render();
-  });
-  document.getElementById('openMagicNote')?.addEventListener('click', () => {
-    state.screen = 'noteEditor';
-    state.noteEditing = false;
-    state.noteCorrecting = false;
-    state.noteCorrected = false;
-    render();
-  });
-  document.getElementById('notesNew')?.addEventListener('click', () => {
-    state.screen = 'noteEditor';
-    state.noteEditing = true;
-    state.noteCorrecting = false;
-    state.noteCorrected = false;
-    render();
-    document.getElementById('noteEditorField')?.focus();
-  });
-  document.getElementById('noteEditorBack')?.addEventListener('click', () => {
-    clearPendingTimers();
-    state.noteCorrecting = false;
-    state.noteEditing = false;
-    state.screen = 'notes';
-    render();
-  });
-
-  document.getElementById('noteUndoBtn')?.addEventListener('click', () => {
-    clearPendingTimers();
-    state.noteCorrecting = false;
-    state.noteCorrected = false;
-    state.liveNoteText = settings.noteText;
-    const f = document.getElementById('noteEditorField');
-    if (f) f.textContent = state.liveNoteText;
-  });
-
-  document.getElementById('noteEditorNew')?.addEventListener('click', () => {
-    clearPendingTimers();
-    state.noteCorrecting = false;
-    state.noteCorrected = false;
-    state.liveNoteText = '';
-    const f = document.getElementById('noteEditorField');
-    if (f) {
-      f.textContent = '';
-      f.focus();
-    }
-  });
-
-  const editorField = document.getElementById('noteEditorField');
-  if (editorField) {
-    editorField.addEventListener('focus', () => {
-      state.noteEditing = true;
-      document.getElementById('noteDoneBtn')?.classList.remove('hidden');
-    });
-    editorField.addEventListener('blur', () => {
-      state.noteEditing = false;
-      document.getElementById('noteDoneBtn')?.classList.add('hidden');
-    });
-    editorField.addEventListener('input', () => {
-      state.liveNoteText = editorField.innerText;
-      state.noteCorrected = false;
-      const has = Boolean(state.liveNoteText.trim());
-      document.getElementById('noteShareBtn')?.classList.toggle('is-dim', !has);
-      document.getElementById('noteEditorNew')?.classList.toggle('is-dim', !has);
-    });
-  }
-  document.getElementById('noteDoneBtn')?.addEventListener('click', () => {
-    editorField?.blur();
-  });
-
-  // Secret Settings Sheet
-  attachSheetDrag(
-    document.getElementById('sheetGrabber'),
-    document.getElementById('settingsSheet'),
-    {
-      onDismiss: () => {
-        state.settingsOpen = false;
-        render();
-      }
-    }
-  );
-  document.getElementById('closeSettings')?.addEventListener('click', () => {
-    state.settingsOpen = false;
-    render();
-  });
-  document.getElementById('settingsBackdrop')?.addEventListener('click', (e) => {
-    if (e.target.id === 'settingsBackdrop') {
-      state.settingsOpen = false;
-      render();
-    }
-  });
-
-  // Segmented trick picker
-  document.querySelectorAll('.s-seg-btn[data-trick]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      settings.activeTrick = btn.dataset.trick;
-      saveSettings(settings);
-      render();
-    });
-  });
-
-  // Fast 2-tap card picker (zero 300ms delay via pointerdown)
-  document.querySelectorAll('.cp-suit[data-suit]').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      state.pickerSuit = btn.dataset.suit;
-      const updated = getCardById(`${state.armedCard.rankCode}${state.pickerSuit}`);
-      state.armedCard = updated;
-      settings.armedCardId = updated.id;
-      saveSettings(settings);
-      render();
-    });
-  });
-  document.querySelectorAll('.cp-rank[data-rank]').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      const updated = getCardById(`${btn.dataset.rank}${state.pickerSuit}`);
-      state.armedCard = updated;
-      settings.armedCardId = updated.id;
-      saveSettings(settings);
-      render();
-    });
-  });
-  document.querySelectorAll('.s-back-btn[data-back]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      settings.cardBackColor = btn.dataset.back;
-      saveSettings(settings);
-      render();
-    });
-  });
-  document.getElementById('sCardStartSide')?.addEventListener('change', (e) => {
-    settings.cardStartSide = e.target.value;
-    saveSettings(settings);
-  });
-  document.getElementById('sCardGravity')?.addEventListener('change', (e) => {
-    settings.cardGravity = e.target.checked;
-    saveSettings(settings);
-  });
-  document.getElementById('sShakeChange')?.addEventListener('change', (e) => {
-    settings.cardShakeChange = e.target.checked;
-    saveSettings(settings);
-    render();
-  });
-  document.getElementById('sDecoyCard')?.addEventListener('change', (e) => {
-    settings.decoyCardId = e.target.value;
-    saveSettings(settings);
-    preloadActiveAssets();
-  });
-  document.getElementById('sCardScale')?.addEventListener('input', (e) => {
-    settings.cardScalePct = Number(e.target.value);
-    saveSettings(settings);
-    const lbl = e.target.previousElementSibling;
-    if (lbl) lbl.textContent = `Taille carte (${settings.cardScalePct}% — ratio poker 63×88)`;
-  });
-
-  // Trick-specific controls
-  document.getElementById('sUnlockMode')?.addEventListener('change', (e) => {
-    settings.unlockMode = e.target.value;
-    saveSettings(settings);
-    render();
-  });
-  document.getElementById('sPassLen')?.addEventListener('change', (e) => {
-    settings.passcodeLength = Number(e.target.value);
-    saveSettings(settings);
-  });
-  document.getElementById('sAttempt')?.addEventListener('change', (e) => {
-    settings.unlockOnAttempt = Number(e.target.value);
-    saveSettings(settings);
-  });
-  document.getElementById('sHomeUpload')?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const dataUrl = String(reader.result || '');
-      if (saveCustomHomeImage(dataUrl)) {
-        state.customHomeImage = dataUrl;
-        render();
-      }
-    };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById('btnClearHomeImg')?.addEventListener('click', () => {
-    saveCustomHomeImage('');
-    state.customHomeImage = '';
-    render();
-  });
-
-  document.getElementById('sSenderName')?.addEventListener('input', (e) => {
-    settings.senderName = e.target.value || 'Inconnu';
-    saveSettings(settings);
-  });
-  document.getElementById('sAirDropThumb')?.addEventListener('change', (e) => {
-    settings.airdropThumbMode = e.target.value;
-    saveSettings(settings);
-  });
-  document.getElementById('sMotion')?.addEventListener('input', (e) => {
-    settings.motionThreshold = Number(e.target.value);
-    saveSettings(settings);
-    const lbl = e.target.previousElementSibling;
-    if (lbl) lbl.textContent = `Sensibilité tap table (${Number(settings.motionThreshold).toFixed(2)})`;
-  });
-  document.getElementById('sBackupDelay')?.addEventListener('change', (e) => {
-    settings.backupDelaySec = Number(e.target.value);
-    saveSettings(settings);
-  });
-  document.getElementById('sAodStandby')?.addEventListener('change', (e) => {
-    settings.aodStandby = e.target.checked;
-    saveSettings(settings);
-  });
-
-  document.getElementById('sCallerName')?.addEventListener('input', (e) => {
-    settings.callerName = e.target.value || 'Numéro masqué';
-    saveSettings(settings);
-  });
-  document.getElementById('sCallDelay')?.addEventListener('change', (e) => {
-    settings.callDelaySec = Number(e.target.value);
-    saveSettings(settings);
-  });
-  document.getElementById('sCallTemplate')?.addEventListener('input', (e) => {
-    settings.callLineTemplate = e.target.value;
-    saveSettings(settings);
-  });
-
-  document.getElementById('sNoteText')?.addEventListener('input', (e) => {
-    settings.noteText = e.target.value;
-    state.liveNoteText = e.target.value;
-    state.noteCorrected = false;
-    saveSettings(settings);
-  });
-  document.getElementById('sNoteStyle')?.addEventListener('change', (e) => {
-    settings.noteStyle = e.target.value;
-    saveSettings(settings);
-  });
-  document.getElementById('sNoteDelay')?.addEventListener('change', (e) => {
-    settings.noteDelaySec = Number(e.target.value);
-    saveSettings(settings);
-  });
-
-  document.getElementById('sShowDot')?.addEventListener('change', (e) => {
-    settings.showArmDot = e.target.checked;
+const menu = createMenu($('menuLayer'), {
+  settings,
+  save: () => {
     saveSettings(settings);
     updateArmDot();
-  });
-  document.getElementById('sForceBar')?.addEventListener('change', (e) => {
-    settings.forceCustomStatusBar = e.target.checked;
+  },
+  cardsChanged: () => {
+    state.armedCard = getCardById(settings.armedCardId);
+    preloadActiveAssets();
+  },
+  noteChanged: () => {
+    state.liveNoteText = settings.noteText;
+    settings.noteStampAt = Date.now();
     saveSettings(settings);
-    render();
-  });
-
-  // Settings action buttons
-  document.getElementById('btnToggleMotion')?.addEventListener('click', async () => {
+  },
+  motionArmed: () => state.motionStatus === 'armed',
+  toggleMotion: () => {
     unlockAudio();
-    if (state.motionStatus === 'armed') {
-      motionTrigger.stop();
-    } else {
-      await motionTrigger.start();
-    }
-    render();
-  });
-
-  document.getElementById('btnSecondaryTest')?.addEventListener('click', () => {
+    if (state.motionStatus === 'armed') motionTrigger.stop();
+    else motionTrigger.start();
+  },
+  hasHomeImage: () => Boolean(state.customHomeImage),
+  setHomeImage: (dataUrl) => {
+    if (saveCustomHomeImage(dataUrl)) state.customHomeImage = dataUrl;
+  },
+  resetCode: () => {
+    state.passcodeAttempts = 0;
+    state.enteredDigits = '';
+    settings.lastEnteredCode = '';
+    saveSettings(settings);
+  },
+  onClose: () => render(),
+  onConfirm: () => {
     unlockAudio();
-    if (settings.activeTrick === 'airdrop') {
-      state.settingsOpen = false;
-      state.screen = 'lock';
-      state.airdropVisible = false;
-      state.aodDimmed = Boolean(settings.aodStandby);
-      clearTimeout(state.backupTimer);
-      state.backupTimer = setTimeout(() => triggerAirDrop(), 3000);
-      render();
-    } else if (settings.activeTrick === 'call') {
-      state.settingsOpen = false;
-      state.screen = 'lock';
-      state.aodDimmed = Boolean(settings.aodStandby);
-      clearTimeout(state.callDelayTimer);
-      state.callDelayTimer = setTimeout(() => triggerCall(), 3000);
-      render();
-    } else if (settings.activeTrick === 'notes') {
-      state.settingsOpen = false;
-      state.screen = 'noteEditor';
-      state.noteCorrecting = false;
-      state.noteCorrected = false;
-      render();
-      clearTimeout(state.noteDelayTimer);
-      state.noteDelayTimer = setTimeout(() => triggerNoteCorrection(), 3000);
-    } else {
-      state.passcodeAttempts = 0;
-      state.enteredDigits = '';
-      settings.lastEnteredCode = '';
-      saveSettings(settings);
-      state.settingsOpen = false;
-      state.screen = 'lock';
-      render();
-    }
-  });
-
-  document.getElementById('btnPrimarySetup')?.addEventListener('click', async () => {
+    startRoutine();
+  },
+  onPreview: () => {
     unlockAudio();
-    state.settingsOpen = false;
-    state.airdropVisible = false;
-
-    if (settings.activeTrick === 'passcode') {
-      openPasscodeScreen();
-    } else if (settings.activeTrick === 'notes') {
-      state.aodDimmed = false;
-      state.screen = 'notes';
-      state.noteCorrecting = false;
-      state.noteCorrected = false;
-      render();
-      await motionTrigger.start();
-    } else if (settings.activeTrick === 'airdrop' || settings.activeTrick === 'call') {
-      state.screen = 'lock';
-      state.aodDimmed = Boolean(settings.aodStandby);
-      render();
-      await motionTrigger.start();
+    startRoutine({ arm: false });
+    if (settings.activeTrick === 'airdrop') state.backupTimer = setTimeout(triggerAirDrop, 3000);
+    else if (settings.activeTrick === 'call') state.callDelayTimer = setTimeout(triggerCall, 3000);
+    else if (settings.activeTrick === 'notes') {
+      openNote('magic');
+      scheduleNoteCorrection(3000);
     }
-  });
-}
+  }
+});
 
-// Preload home screenshot & armed + decoy Bicycle card assets for 0ms reveal & morph
+bindTwoFingerHold({
+  canOpen: () => state.screen !== 'call' && !menu.isOpen(),
+  onHold: () => {
+    unlockAudio();
+    clearPendingTimers();
+    state.noteCorrecting = false;
+    document.activeElement?.blur?.();
+    menu.open();
+  }
+});
+
+// iOS only applies :active styles when a touch listener exists
+document.addEventListener('touchstart', () => {}, { passive: true });
+
+// ---------------------------------------------------------------- boot
+
 function preloadActiveAssets() {
-  const urls = [
+  [
+    './wallpaper.jpg',
     state.customHomeImage || './home.jpg',
     `./cards/${state.armedCard.id}.webp`,
     `./cards/${getDecoyCard().id}.webp`,
     `./cards/back_${settings.cardBackColor || 'red'}.webp`
-  ];
-  urls.forEach((src) => {
+  ].forEach((src) => {
     const img = new Image();
     img.src = src;
   });
 }
+
+function updateWeather() {
+  refreshNantesWeather((next) => {
+    state.weather = next;
+    const widget = $('homeWeather');
+    if (widget) widget.innerHTML = weatherHTML(next); // no re-render, no replayed animation
+  });
+}
+
 preloadActiveAssets();
+updateWeather();
+tickClock();
+window.addEventListener('resize', refreshClock);
+document.fonts?.ready?.then(refreshClock);
 
-// Silently refresh Nantes weather (Open-Meteo, cached 30 min, offline fallback)
-refreshNantesWeather((next) => {
-  state.weather = next;
-  if (state.screen === 'unlocked' && !state.customHomeImage) render();
-});
-
-setInterval(refreshLockClock, 10000);
-window.addEventListener('resize', refreshLockClock);
-document.fonts?.ready?.then(refreshLockClock);
-
-if ('serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   });

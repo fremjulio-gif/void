@@ -8,12 +8,19 @@ export const ICON_CAMERA = `<svg width="25" height="21" viewBox="0 0 26 22" fill
   <path d="M9.4 2.2c.35-.45.9-.7 1.48-.7h4.24c.58 0 1.13.25 1.48.7L18 4h3.5A3.5 3.5 0 0 1 25 7.5v10a3.5 3.5 0 0 1-3.5 3.5h-17A3.5 3.5 0 0 1 1 17.5v-10A3.5 3.5 0 0 1 4.5 4H8l1.4-1.8zM13 8a4.7 4.7 0 1 0 0 9.4A4.7 4.7 0 0 0 13 8zm0 1.8a2.9 2.9 0 1 1 0 5.8 2.9 2.9 0 0 1 0-5.8zm7.6-2.3a.9.9 0 1 0 0 1.8.9.9 0 0 0 0-1.8z"/>
 </svg>`;
 
-export const ICON_AIRDROP = `<svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-  <circle cx="22" cy="22" r="17.5" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="84 26" transform="rotate(133 22 22)" stroke-linecap="round"/>
-  <circle cx="22" cy="22" r="12.2" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="58 19" transform="rotate(135 22 22)" stroke-linecap="round"/>
-  <circle cx="22" cy="22" r="7" stroke="#0A84FF" stroke-width="2.9" stroke-dasharray="32 12" transform="rotate(138 22 22)" stroke-linecap="round"/>
-  <circle cx="22" cy="22" r="2.6" fill="#0A84FF"/>
+export const ICON_AIRDROP = (() => {
+  // Three rings open at the bottom, as on the iOS AirDrop sheet
+  const arc = (r) => {
+    const at = (deg) => [22 + r * Math.cos((deg * Math.PI) / 180), 22 + r * Math.sin((deg * Math.PI) / 180)];
+    const [x1, y1] = at(128);
+    const [x2, y2] = at(52);
+    return `M${x1.toFixed(2)} ${y1.toFixed(2)}A${r} ${r} 0 1 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`;
+  };
+  return `<svg width="44" height="44" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+  <path d="${arc(20.3)}${arc(13.8)}${arc(7.6)}" stroke="#4398f7" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="22" cy="22" r="3.4" fill="#4398f7"/>
 </svg>`;
+})();
 
 export const ICON_DOC_FILE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 58" aria-hidden="true">
   <path d="M4 0h28l14 14v40a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V4a4 4 0 0 1 4-4z" fill="#f8f9fa"/>
@@ -143,4 +150,12 @@ export const ICON_MARKUP = `<svg width="22" height="22" viewBox="0 0 24 24" fill
 
 export const ICON_LOC_ARROW = `<svg width="11" height="11" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true">
   <path d="M13 1L1 6.2l5.1 1.7L7.8 13 13 1z"/>
+</svg>`;
+
+export const ICON_PERSON = `<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <circle cx="12" cy="8" r="5"/><path d="M2.5 22c.6-5 4.6-7.6 9.500-7.6s8.900 2.6 9.500 7.6z"/>
+</svg>`;
+
+export const ICON_CHECK = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <polyline points="4 10.5 8.2 14.6 16 5.6"/>
 </svg>`;

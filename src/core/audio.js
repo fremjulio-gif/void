@@ -21,6 +21,14 @@ export function unlockAudio() {
   }
 }
 
+/** Must run inside a tap: afterwards iOS allows speech started from a timer. */
+export function primeSpeech() {
+  if (!('speechSynthesis' in window)) return;
+  const silent = new SpeechSynthesisUtterance(' ');
+  silent.volume = 0;
+  window.speechSynthesis.speak(silent);
+}
+
 export function suspendAudio() {
   if (audioCtx && audioCtx.state === 'running') {
     audioCtx.suspend().catch(() => {});
@@ -294,7 +302,7 @@ export function speakCardLine(card, customTemplate, onEnd) {
   };
 
   startPhoneLineAmbience();
-  safetyTimer = setTimeout(finish, 4500);
+  safetyTimer = setTimeout(finish, 3000 + text.length * 90);
 
   if (!('speechSynthesis' in window)) {
     clearTimeout(safetyTimer);

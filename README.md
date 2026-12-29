@@ -1,20 +1,28 @@
 # VOID
 
-Application web PWA de démonstration de magie et mentalisme (format iPhone 13 mini, style iOS 26 Liquid Glass).
+Application web PWA de démonstration de magie et mentalisme (format iPhone 13 mini, style iOS 26 Liquid Glass). Fonctionne hors ligne et n'utilise jamais le micro.
 
-## Les 4 routines disponibles
+## Les 4 routines
 
-1. **Code (#9)** — Écran verrouillé avec geste swipe-up vers le pavé numérique (6 ou 4 chiffres), nombre d'essais configurable (1er, 2e ou 3e essai) et ouverture sur l'écran d'accueil (`public/home.jpg` ou image importée) ou sur une carte plein écran.
-2. **AirDrop (#8)** — Carte AirDrop en bas de l'écran verrouillé. Mode 2 temps (reconnaissance vocale française des 52 cartes puis détection de pic sonore / claquement) ou claquement seul, miniature carte studio ou document PNG, ouverture instantanée plein écran sur *Accepter*.
-3. **Appel (#1)** — Écran d'appel entrant et actif avec minuterie, grille de commandes et haut-parleur. Déclenche l'annonce vocale de la carte armée (avec ambiance téléphonique filtrée), puis l'effet obturateur et l'affichage de la carte.
-4. **Notes (#2)** — Liste de notes et éditeur en direct. Remplace automatiquement le nom de carte présent dans la note par la carte armée (mode réécriture caractère par caractère ou mode barré).
+1. **Code (#9)** — Écran verrouillé, balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).
+2. **AirDrop (#8)** — Une tape sur la table fait apparaître la feuille AirDrop sur l'écran verrouillé (accéléromètre). Vignette floue, fichier ou image ; *Accepter* ouvre la carte.
+3. **Appel (#1)** — Appel entrant (glisser ou toucher pour répondre). Le bouton *Audio* lance l'annonce vocale de la carte, puis l'obturateur affiche la carte.
+4. **Notes (#2)** — Liste de notes et éditeur. Le nom de carte écrit dans la note est réécrit (ou barré) après une tape sur la table.
 
-## Contrôles et raccourcis
+## La carte
 
-- **Ouvrir les réglages** : appui long (550 ms) ou triple-tap sur l'horloge (écran verrouillé), sur `Urgence` (écran Code), sur `•••` (Notes), en haut au centre (veille OLED) ou appui long dans le coin haut-droit de l'écran d'accueil.
-- **Sélection rapide de carte** : sélecteur 2 taps (4 familles × 13 valeurs) dans les réglages.
-- **Déclenchement de secours** : appui long (450 ms) sur le bouton torche (AirDrop / Appel) ou tap court sur `•••` dans l'éditeur de note.
-- **Reverrouiller depuis l'écran d'accueil** : double-tap dans le coin haut-droit.
+Une tape la retourne. Elle glisse avec l'inclinaison, peut changer après une secousse (fausse carte puis vraie carte) et se sort de l'écran au doigt. Double tape sur l'écran noir pour reverrouiller.
+
+## Menu camouflé
+
+- **Ouvrir** : deux doigts maintenus environ une seconde en haut de l'écran (tous les écrans sauf l'appel).
+- **✓** place le téléphone au départ de la routine et arme le capteur (sauf pour le Code).
+- **Carte** : « Taille du texte » de 1 à 13 pt = As à Roi ; « Teinte » rouge, orange, bleu, vert = ♥ ♦ ♠ ♣ ; « Balance des blancs » = dos rouge ou bleu. Un appui long sur le titre montre la carte en clair.
+- **Secours** : appui long sur la torche (AirDrop, Appel) ou tape sur `•••` dans la note.
+
+## Avant une représentation
+
+Installer l'application sur l'écran d'accueil (HTTPS), l'ouvrir une fois avec du réseau, puis activer « Ne pas déranger ».
 
 ## Développement
 
@@ -23,3 +31,9 @@ npm install
 npm run dev
 npm run build
 ```
+
+Le service worker met tout en cache à l'installation. Changer `CACHE_NAME` dans `public/sw.js` à chaque déploiement.
+
+## Crédits
+
+Dos de carte dérivés de [USPCC card backs (Bicycle Rider).png](https://commons.wikimedia.org/wiki/File:USPCC_card_backs_%28Bicycle_Rider%29.png) par Mabeenot, Wikimedia Commons, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr) : perspective redressée, version bleue recolorée. Ces deux images (`public/cards/back_*.webp`) sont partagées sous la même licence. « Bicycle » est une marque de The United States Playing Card Company.

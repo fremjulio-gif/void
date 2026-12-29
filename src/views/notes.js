@@ -1,4 +1,5 @@
 import {
+  ICON_CHECK,
   ICON_CHECKLIST,
   ICON_CHEVRON_LEFT,
   ICON_COMPOSE,
@@ -55,8 +56,39 @@ export function splitNotePreview(text) {
   return { title: single, snippet: "Pas d'autre texte" };
 }
 
-export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNoteText }) {
+// Ordinary notes around the magic one: each opens like a real note
+export const FILLER_NOTES = [
+  { id: 'fh', section: '7 jours précédents', title: 'francoise hardy - comment te dire adieu', date: 'vendredi', snippet: 'x', body: 'francoise hardy - comment te dire adieu\nx' },
+  { id: 'reves', section: '7 jours précédents', title: 'Rêves', date: 'mercredi', snippet: 'Verrouillée', locked: true },
+  { id: 'vide', section: '30 jours précédents', title: 'Nouvelle note', date: '06/12/2026', snippet: "Pas d'autre texte", body: '' },
+  { id: 'vizta', section: '30 jours précédents', title: 'VIZTA', date: '24/11/2026', snippet: 'Skatos qui donne tout pour le set', body: 'VIZTA\nSkatos qui donne tout pour le set' },
+  { id: 'henri', section: 'Novembre', title: 'Hello Henri,', date: '09/11/2026', snippet: 'Merci pour ton message.', body: 'Hello Henri,\nMerci pour ton message.' },
+  { id: 'popper', section: 'Novembre', title: 'Paradoxe de la tolérance (karl popper)', date: '08/11/2026', snippet: '“une société tolérante en...', body: 'Paradoxe de la tolérance (karl popper)\n“une société tolérante en...' },
+  { id: 'courses', section: 'Octobre', title: 'Courses', date: '21/10/2026', snippet: 'café, pain, citrons', body: 'Courses\ncafé, pain, citrons' },
+  { id: 'wifi', section: 'Octobre', title: 'Idées cadeaux', date: '12/10/2026', snippet: 'vinyle, carnet', body: 'Idées cadeaux\nvinyle, carnet' }
+];
+
+function noteRow({ id, title, date, snippet, locked }) {
+  return `
+    <div class="note-row" data-note="${id}">
+      ${locked ? `<span class="note-row-lock">${ICON_LOCK}</span>` : ''}
+      <div class="note-row-title">${escapeHTML(title)}</div>
+      <div class="note-row-meta">${escapeHTML(date)} &nbsp;${escapeHTML(snippet)}</div>
+    </div>
+  `;
+}
+
+export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNoteText, noteTime }) {
   const preview = splitNotePreview(liveNoteText);
+  const sections = [
+    ["Aujourd'hui", [{ id: 'magic', title: preview.title, date: noteTime, snippet: preview.snippet }]]
+  ];
+  FILLER_NOTES.forEach((note) => {
+    let section = sections.find(([name]) => name === note.section);
+    if (!section) sections.push((section = [note.section, []]));
+    section[1].push(note);
+  });
+
   return `
     <div class="notes-screen">
       ${statusBarHTML()}
@@ -64,48 +96,16 @@ export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNote
         <button class="notes-pill-btn" id="notesBack" type="button" aria-label="Retour">${ICON_CHEVRON_LEFT}</button>
         <button class="notes-pill-btn" id="notesMenu" type="button" aria-label="Options">${ICON_ELLIPSIS}</button>
       </div>
-      <h1 class="notes-title">Notes</h1>
-      <div class="notes-count">248 notes</div>
       <div class="notes-scroll">
-        <div class="notes-section-label">7 jours précédents</div>
-        <div class="notes-group">
-          <div class="note-row" id="openMagicNote">
-            <div class="note-row-title">${escapeHTML(preview.title)}</div>
-            <div class="note-row-meta">aujourd'hui &nbsp; ${escapeHTML(preview.snippet)}</div>
-          </div>
-          <div class="note-row">
-            <div class="note-row-title">francoise hardy - comment te di...</div>
-            <div class="note-row-meta">vendredi &nbsp; x</div>
-          </div>
-          <div class="note-row">
-            <div class="note-row-title note-row-locked">${ICON_LOCK}<span>Rêves</span></div>
-            <div class="note-row-meta">mercredi &nbsp; Verrouillée</div>
-          </div>
-        </div>
-
-        <div class="notes-section-label">30 jours précédents</div>
-        <div class="notes-group">
-          <div class="note-row">
-            <div class="note-row-title">Nouvelle note</div>
-            <div class="note-row-meta">06/12/2026 &nbsp; Pas d'autre texte</div>
-          </div>
-          <div class="note-row">
-            <div class="note-row-title">VIZTA</div>
-            <div class="note-row-meta">24/11/2026 &nbsp; Skatos qui donne tout po...</div>
-          </div>
-        </div>
-
-        <div class="notes-section-label">Novembre</div>
-        <div class="notes-group">
-          <div class="note-row">
-            <div class="note-row-title">Hello Henri,</div>
-            <div class="note-row-meta">09/11/2026 &nbsp; Merci pour ton message.</div>
-          </div>
-          <div class="note-row">
-            <div class="note-row-title">Paradoxe de la tolérance (karl p...</div>
-            <div class="note-row-meta">08/11/2026 &nbsp; "une société tolérante en...</div>
-          </div>
-        </div>
+        <h1 class="notes-title">Notes</h1>
+        <div class="notes-count">248 notes</div>
+        ${sections
+          .map(
+            ([name, rows]) => `
+              <div class="notes-section-label">${name}</div>
+              <div class="notes-group">${rows.map(noteRow).join('')}</div>`
+          )
+          .join('')}
       </div>
 
       <div class="notes-bottom-bar">
@@ -125,8 +125,8 @@ export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNote
  * - Top: circular Back (<), circular Undo, fused Liquid Glass pill (Share + •••)
  * - Bottom: fused 3-tool Liquid Glass pill (Checklist, Paperclip, Markup) + circular Compose
  */
-export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, liveNoteText, isEditing }) {
-  const hasText = Boolean(String(liveNoteText || '').trim());
+export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, text }) {
+  const hasText = Boolean(String(text || '').trim());
   return `
     <div class="notes-screen note-editor-screen">
       ${statusBarHTML()}
@@ -138,7 +138,7 @@ export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, liveNot
             <button class="notes-capsule-btn ${hasText ? '' : 'is-dim'}" id="noteShareBtn" type="button" aria-label="Partager">${ICON_SHARE}</button>
             <button class="notes-capsule-btn" id="noteMenuBtn" type="button" aria-label="Plus">${ICON_ELLIPSIS}</button>
           </div>
-          <button class="notes-done-btn ${isEditing ? '' : 'hidden'}" id="noteDoneBtn" type="button">OK</button>
+          <button class="notes-done-btn hidden" id="noteDoneBtn" type="button" aria-label="Terminé">${ICON_CHECK}</button>
         </div>
       </div>
 
@@ -149,7 +149,7 @@ export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, liveNot
         spellcheck="false"
         autocorrect="off"
         autocapitalize="sentences"
-      >${escapeHTML(liveNoteText)}</div>
+      >${escapeHTML(text)}</div>
 
       <div class="notes-editor-bottom">
         <div class="notes-glass-capsule notes-tools-capsule">
