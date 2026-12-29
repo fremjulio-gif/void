@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v21';
+const CACHE_NAME = 'void-v22';
 
 const CORE_ASSETS = [
   './',

@@ -10,7 +10,25 @@
   --top-inset: max(env(safe-area-inset-top, 0px), 44px);
   --bottom-inset: max(env(safe-area-inset-bottom, 0px), 24px);
   --keyboard: 0px;
+  /* Height of a status bar that sits above the page, set at boot (main.js) */
+  --status-out: 0px;
   --spring-ease: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* The page starts under the status bar: nothing to keep clear at the top, and
+   what is measured from the top of the phone moves up by --status-out */
+html.status-outside { --top-inset: 0px; }
+html.status-outside .status-bar { display: none; }
+html.status-outside #app::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 16px;
+  z-index: 200;
+  background: linear-gradient(#000, transparent);
+  pointer-events: none;
 }
 
 * {
@@ -83,6 +101,7 @@ body {
 .wallpaper {
   position: absolute;
   inset: 0;
+  top: calc(-1 * var(--status-out));
   background-color: #000;
   background-position: center;
   background-size: cover;
@@ -202,7 +221,7 @@ body {
 
 .clock-block {
   position: absolute;
-  top: 0;
+  top: calc(-1 * var(--status-out));
   left: 0;
   right: 0;
   height: 370px;
@@ -414,6 +433,7 @@ body {
 .card-reveal {
   position: absolute;
   inset: 0;
+  padding-bottom: var(--status-out);
   background: #000;
   display: flex;
   align-items: center;
@@ -491,7 +511,7 @@ body {
 
 .pc-stage {
   position: absolute;
-  top: 0;
+  top: calc(-1 * var(--status-out));
   left: 50%;
   width: 375px;
   height: 812px;
@@ -1019,9 +1039,11 @@ body {
 
 /* ---------------------------------------------------------------- Home screen (IMG_1493) */
 
+/* Always the size of the phone screen, so the overlays stay on the screenshot */
 .home-screen {
   position: relative;
-  height: 100%;
+  height: var(--screen-h, 100%);
+  margin-top: calc(-1 * var(--status-out));
   background-color: #000;
   background-position: center;
   background-size: cover;
@@ -1033,7 +1055,7 @@ body {
   top: 0;
   right: 0;
   width: 96px;
-  height: 96px;
+  height: calc(96px + var(--status-out));
   z-index: 60;
 }
 
@@ -1059,15 +1081,13 @@ body {
   top: 52.4%;
 }
 
-/* Dynamic calendar tile and weather widget painted over the screenshot */
+/* Live date and weather, written on the two widgets left blank in home.jpg */
 .home-cal-overlay {
   position: absolute;
   left: 6%;
   top: 64%;
   width: 16.5%;
   height: 7.7%;
-  background: #170e23;
-  border-radius: 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1097,8 +1117,6 @@ body {
   top: 31.8%;
   width: 38.2%;
   height: 17.6%;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #1a0e29 0%, #140c1d 55%, #1b0c23 100%);
   padding: 6px 8px;
   display: flex;
   flex-direction: column;

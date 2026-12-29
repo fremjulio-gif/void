@@ -193,7 +193,11 @@ export function createMenu(layer, api) {
         row('Seulement s’il est posé', toggle('motionStabilize', settings.motionStabilize)),
         row('Point témoin', toggle('showArmDot', settings.showArmDot))
       ]) +
-      group('Affichage', [row('Barre d’état dessinée', toggle('forceCustomStatusBar', settings.forceCustomStatusBar))]),
+      group(
+        'Affichage',
+        [row('Barre d’état dessinée', toggle('forceCustomStatusBar', settings.forceCustomStatusBar))],
+        `Écran ${api.screenInfo()}`
+      ),
 
     voice: () =>
       group(
