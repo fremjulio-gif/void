@@ -2,12 +2,13 @@
 
 Application web PWA de démonstration de magie et mentalisme (format iPhone 13 mini, style iOS 26 Liquid Glass). Fonctionne hors ligne et n'utilise jamais le micro.
 
-## Les 4 routines
+## Les routines
 
 1. **Code (#9)** — Écran verrouillé, balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).
 2. **AirDrop (#8)** — Une tape sur la table fait apparaître la feuille AirDrop sur l'écran verrouillé (accéléromètre). Vignette floue, fichier ou image ; *Accepter* ouvre la carte.
 3. **Appel (#1)** — Appel entrant (glisser ou toucher pour répondre). Le bouton *Audio* lance l'annonce vocale de la carte, puis l'obturateur affiche la carte.
 4. **Notes (#2)** — Liste de notes et éditeur. Le nom de carte écrit dans la note est réécrit (ou barré) après une tape sur la table.
+5. **As** — *✓* affiche directement l'As de pique ; une secousse, écran vers le haut, le change en As de trèfle.
 
 ## La carte
 
@@ -17,7 +18,7 @@ Une tape la retourne. Elle glisse avec l'inclinaison, peut changer après une se
 
 - **Ouvrir** : deux doigts maintenus environ une seconde en haut de l'écran (tous les écrans sauf l'appel).
 - **✓** place le téléphone au départ de la routine et arme le capteur (sauf pour le Code).
-- **Carte** : « Taille du texte » de 1 à 13 pt = As à Roi ; « Teinte » rouge, orange, bleu, vert = ♥ ♦ ♠ ♣ ; « Balance des blancs » = dos rouge ou bleu. Un appui long sur le titre montre la carte en clair.
+- **Carte** : « Taille du texte » de 1 à 13 pt = As à Roi ; « Teinte » rouge, orange, bleu, vert = ♥ ♦ ♠ ♣ ; « Balance des blancs » = dos rouge ou bleu. La carte choisie est rappelée sous la teinte (« Réf. »).
 - **Secours** : appui long sur la torche (AirDrop, Appel) ou tape sur `•••` dans la note.
 
 ## Avant une représentation

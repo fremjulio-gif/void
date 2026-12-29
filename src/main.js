@@ -242,6 +242,20 @@ function getDecoyCard() {
   return getCardById(id);
 }
 
+// The aces routine has its own fixed pair and look, whatever is set for the other routines
+function cardSetup() {
+  if (settings.activeTrick === 'aces') {
+    return { card: getCardById('AC'), decoy: getCardById('AS'), shakeChange: true, startSide: 'front', gravity: true };
+  }
+  return {
+    card: state.armedCard,
+    decoy: getDecoyCard(),
+    shakeChange: Boolean(settings.cardShakeChange),
+    startSide: settings.cardStartSide || 'back',
+    gravity: settings.cardGravity !== false
+  };
+}
+
 function noteTime() {
   const today = new Date().toDateString();
   if (new Date(settings.noteStampAt || 0).toDateString() !== today) {
@@ -259,12 +273,13 @@ function currentNoteText() {
 
 function viewHTML() {
   if (showsCard()) {
+    const setup = cardSetup();
     return renderCardRevealStage({
-      card: state.armedCard,
-      decoyCard: getDecoyCard(),
-      shakeChange: Boolean(settings.cardShakeChange),
+      card: setup.card,
+      decoyCard: setup.decoy,
+      shakeChange: setup.shakeChange,
       backColor: settings.cardBackColor || 'red',
-      startSide: settings.cardStartSide || 'back',
+      startSide: setup.startSide,
       scalePct: settings.cardScalePct || 100,
       homeIndicatorHTML
     });
@@ -602,12 +617,13 @@ function bindHome() {
 }
 
 function bindCard() {
+  const setup = cardSetup();
   cleanupCardReveal = bindCardReveal({
-    realCard: state.armedCard,
-    decoyCard: getDecoyCard(),
-    shakeChange: Boolean(settings.cardShakeChange),
-    initialFlipped: (settings.cardStartSide || 'back') === 'back',
-    gravityEnabled: settings.cardGravity !== false,
+    realCard: setup.card,
+    decoyCard: setup.decoy,
+    shakeChange: setup.shakeChange,
+    initialFlipped: setup.startSide === 'back',
+    gravityEnabled: setup.gravity,
     onExitToLock: () => {
       motionTrigger.stop();
       clearPendingTimers();
@@ -913,6 +929,12 @@ function startRoutine({ arm = true } = {}) {
     liveNoteText: settings.noteText
   });
   const trick = settings.activeTrick;
+  if (trick === 'aces') {
+    // One tap: iOS grants motion from it, then the card is ready to be laid on its screen
+    motionTrigger.stop();
+    MotionTriggerEngine.requestPermissionIfNeeded().then(() => go('cardReveal', 'fade'));
+    return;
+  }
   state.aodDimmed = (trick === 'airdrop' || trick === 'call') && Boolean(settings.aodStandby);
   // Called straight from the tap: iOS only grants motion access from a user gesture
   if (arm && trick !== 'passcode') motionTrigger.start();
@@ -985,11 +1007,12 @@ document.addEventListener('touchstart', () => {}, { passive: true });
 // ---------------------------------------------------------------- boot
 
 function preloadActiveAssets() {
+  const setup = cardSetup();
   [
     './wallpaper.jpg',
     state.customHomeImage || './home.jpg',
-    `./cards/${state.armedCard.id}.webp`,
-    `./cards/${getDecoyCard().id}.webp`,
+    `./cards/${setup.card.id}.webp`,
+    `./cards/${setup.decoy.id}.webp`,
     `./cards/back_${settings.cardBackColor || 'red'}.webp`
   ].forEach((src) => {
     const img = new Image();

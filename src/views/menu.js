@@ -5,6 +5,7 @@
  *   "Taille du texte" 1…13 pt  → card value A, 2…10, J, Q, K
  *   "Teinte" red/orange/blue/green → Cœur / Carreau / Pique / Trèfle
  *   "Balance des blancs" warm/cold → red / blue Bicycle back
+ * A discreet "Réf." line under the tints spells out the chosen card.
  */
 import './../styles/menu.css';
 import { RANKS, getCardById } from '../core/cards.js';
@@ -49,6 +50,9 @@ const group = (title, rows, footer = '') => `
   ${footer ? `<p class="ms-foot">${footer}</p>` : ''}
 `;
 
+// U+FE0E keeps the suit as plain text instead of an emoji on iOS
+const cardRef = (card) => `${card.rankLabel}${card.symbol}\uFE0E`;
+
 function cardPicker(id, key) {
   const card = getCardById(id);
   const value = RANKS.findIndex((r) => r.code === card.rankCode) + 1;
@@ -72,7 +76,7 @@ function cardPicker(id, key) {
           `<button type="button" class="${card.suitCode === suit ? 'on' : ''}" style="--tint:${color}" data-tint="${suit}" data-target="${key}" aria-label="${name}"></button>`
       ).join('')}</div>`
     )
-  ]);
+  ], `Réf. <span data-ref="${key}">${cardRef(card)}</span>`);
 }
 
 export function createMenu(layer, api) {
@@ -88,6 +92,9 @@ export function createMenu(layer, api) {
     (settings.activeTrick === 'passcode' && settings.unlockMode === 'card');
 
   function trickGroup() {
+    // The aces routine has nothing to set: its two cards are fixed
+    if (settings.activeTrick === 'aces') return '';
+
     const sensorDelay = (label, key) => row(label, select(key, [1, 3, 5, 7, 10, 15, 25], settings[key], 's'));
 
     if (settings.activeTrick === 'passcode') {
@@ -142,10 +149,10 @@ export function createMenu(layer, api) {
       ${group('Raccourci', [
         `<div class="ms-row">${segmented(
           'activeTrick',
-          [['passcode', 'Code'], ['airdrop', 'AirDrop'], ['call', 'Téléphone'], ['notes', 'Notes']],
+          [['passcode', 'Code'], ['airdrop', 'AirDrop'], ['call', 'Téléphone'], ['notes', 'Notes'], ['aces', 'As']],
           settings.activeTrick
         )}</div>`
-      ])}
+      ], settings.activeTrick === 'aces' ? 'Réf. A♠\uFE0E → A♣\uFE0E' : '')}
       ${trickGroup()}
       ${
         usesCard()
@@ -173,7 +180,7 @@ export function createMenu(layer, api) {
         row('Stabilisation', toggle('motionStabilize', settings.motionStabilize)),
         row('Pastille d’état', toggle('showArmDot', settings.showArmDot)),
         row('Barre d’état personnalisée', toggle('forceCustomStatusBar', settings.forceCustomStatusBar)),
-        ...(settings.activeTrick === 'passcode' ? [] : [action('Aperçu', 'preview')])
+        ...(['passcode', 'aces'].includes(settings.activeTrick) ? [] : [action('Aperçu', 'preview')])
       ])}
     `;
   }
@@ -237,6 +244,7 @@ export function createMenu(layer, api) {
       track.querySelector('b').style.left = `${(index / 12) * 100}%`;
       root.querySelector(`[data-out="${key}"]`).textContent = `${index + 1} pt`;
       root.querySelector(`[data-sample="${key}"]`).style.fontSize = `${11 + (index + 1) * 0.5}px`;
+      root.querySelector(`[data-ref="${key}"]`).textContent = cardRef(getCardById(settings[key]));
     };
     e.preventDefault();
     steps.setPointerCapture(e.pointerId);
