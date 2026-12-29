@@ -4,7 +4,7 @@ Application web PWA de démonstration de magie et mentalisme (format iPhone 13 m
 
 ## Les routines
 
-1. **Code (#9)** — Écran verrouillé, balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).
+1. **Code (#9)** — Écran verrouillé avec son cadenas (il tremble au balayage, comme quand Face ID ne reconnaît pas), balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).
 2. **AirDrop (#8)** — Une tape sur la table fait apparaître la feuille AirDrop sur l'écran verrouillé (accéléromètre). Vignette floue, fichier ou image ; *Accepter* ouvre la carte.
 3. **Appel (#1)** — Appel entrant (glisser ou toucher pour répondre). Le bouton *Audio* lance l'annonce vocale de la carte, puis l'obturateur affiche la carte.
 4. **Notes (#2)** — Liste de notes et éditeur. Le nom de carte écrit dans la note est réécrit (ou barré) après une tape sur la table.

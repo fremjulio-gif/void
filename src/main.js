@@ -17,8 +17,9 @@ import {
 } from './core/audio.js';
 import { PowerLifecycle } from './core/power.js';
 import { loadCachedWeather, refreshNantesWeather } from './core/weather.js';
+import { ICON_FACEID_LOCK } from './core/icons.js';
 import { MotionTriggerEngine } from './core/motion-trigger.js';
-import { projectMomentum, rubberband, runSpring } from './core/motion.js';
+import { prefersReducedMotion, projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
 import { createScreenStack } from './core/screens.js';
 import { bindTwoFingerHold, isMultiTouch } from './core/gesture.js';
@@ -90,12 +91,14 @@ app.innerHTML = `
   <div class="phone-shell">
     <div class="wallpaper" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
     <div id="screens"></div>
+    <div class="face-lock" id="faceLock" aria-hidden="true">${ICON_FACEID_LOCK}</div>
     <div id="menuLayer"></div>
     <div class="arm-dot" id="armDot"></div>
   </div>
 `;
 const wallpaper = document.getElementById('wallpaperEl');
 const screens = createScreenStack(document.getElementById('screens'));
+const faceLock = document.getElementById('faceLock');
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- chrome
@@ -330,6 +333,23 @@ function syncWallpaper() {
   wallpaper.style.filter = '';
   wallpaper.classList.toggle('blurred', state.screen === 'passcode' || state.screen === 'call');
   wallpaper.classList.toggle('is-aod', state.screen === 'lock' && state.aodDimmed);
+  syncFaceLock();
+}
+
+function syncFaceLock() {
+  const locked = state.screen === 'lock' || state.screen === 'passcode';
+  faceLock.classList.toggle('visible', locked);
+  faceLock.classList.toggle('is-aod', state.screen === 'lock' && state.aodDimmed);
+  app.classList.toggle('has-face-lock', locked);
+}
+
+// Face ID did not recognise the face: the padlock shakes as the keypad comes in
+function shakeFaceLock() {
+  if (prefersReducedMotion()) return;
+  faceLock.animate(
+    [0, -7, 7, -5, 4, -2, 0].map((x) => ({ transform: `translateX(${x}px)` })),
+    { duration: 500, delay: 120, easing: 'ease-in-out' }
+  );
 }
 
 function render(transition = 'none', opts) {
@@ -547,6 +567,7 @@ function openPasscodeScreen(fromY = 0) {
   state.passcodeAttempts = 0;
   state.passcodeBusy = false;
   go('passcode', 'unlock-up', { fromY });
+  shakeFaceLock();
 }
 
 function syncPasscodeDOM() {

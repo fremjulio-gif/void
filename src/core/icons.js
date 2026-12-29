@@ -1,5 +1,10 @@
 // Monochrome Apple SF-Symbols-style inline SVGs (zero emojis in UI chrome)
 
+export const ICON_FACEID_LOCK = `<svg width="15" height="22" viewBox="0 0 16 23" aria-hidden="true">
+  <path d="M3.9 11V6.1a4.1 4.1 0 0 1 8.2 0V11" fill="none" stroke="currentColor" stroke-width="2.1"/>
+  <rect x="0.5" y="9.6" width="15" height="12.6" rx="3" fill="currentColor"/>
+</svg>`;
+
 export const ICON_TORCH = `<svg width="21" height="26" viewBox="0 0 20 26" fill="currentColor" aria-hidden="true">
   <path d="M4.5 1.5C4.5 0.95 4.95 0.5 5.5 0.5h9c.55 0 1 .45 1 1v2.2c0 .3-.13.58-.36.78L13 6.6v15.9a2.5 2.5 0 0 1-2.5 2.5h-1A2.5 2.5 0 0 1 7 22.5V6.6L4.86 4.48a1.1 1.1 0 0 1-.36-.78V1.5zm1.5 1v.95h8V2.5H6zm4 8.2a1.75 1.75 0 0 0-1.75 1.75v3.1a1.75 1.75 0 1 0 3.5 0v-3.1A1.75 1.75 0 0 0 10 10.7zm0 1.45a.75.75 0 1 1 0 1.5.75.75 0 0 1 0-1.5z"/>
 </svg>`;

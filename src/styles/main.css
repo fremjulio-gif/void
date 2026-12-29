@@ -219,6 +219,25 @@ body {
   touch-action: none;
 }
 
+/* The padlock of a locked iPhone. It sits outside the screens, so it stays put
+   while the lock screen slides away */
+.face-lock {
+  position: absolute;
+  top: max(3px, calc(53px - var(--status-out)));
+  left: 0;
+  right: 0;
+  z-index: 70;
+  display: flex;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.face-lock.visible { opacity: 1; }
+.face-lock.is-aod { opacity: 0.36; }
+/* The top fade would dim the padlock */
+html.status-outside #app.has-face-lock::after { opacity: 0; }
+
 .clock-block {
   position: absolute;
   top: calc(-1 * var(--status-out));
