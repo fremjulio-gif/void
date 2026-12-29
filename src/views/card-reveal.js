@@ -14,7 +14,8 @@ const FIXED_DT = 1 / 120; // Deterministic physics identical at 30fps (Low Power
  * - Act 1: Shows Bicycle Rider Back (centered, still — zero spoil).
  * - Act 2: Single tap → 3D flip reveals card face (or decoy card if Shake-to-Change is enabled)
  *          AND activates heavy gravity + mass inertia inside the screen glass.
- * - Act 2b: Sharp shake morphs decoy → real armed card via snappy 3D spin (one-shot).
+ * - Act 2b: Sharp shake morphs decoy → real armed card via snappy 3D spin (one-shot),
+ *   never while the screen faces down (a knock on the table must not spend it).
  * - Act 3: Interruptible 1:1 drag in ANY direction to pull the card out of the phone.
  * - Auto-sleeps rAF at rest (0% idle GPU/battery) and wakes instantly on tilt or touch.
  */
@@ -83,6 +84,8 @@ export function bindCardReveal({
   let gy = 0;
   let linX = 0;
   let linY = 0;
+  // Near +9.8 the screen faces the sky, near -9.8 it lies on the table
+  let screenUp = null;
   let revealedAt = initialFlipped ? 0 : performance.now();
 
   // Fixed-timestep accumulator & idle sleep tracker
@@ -184,6 +187,13 @@ export function bindCardReveal({
     }
 
     const lin = e.acceleration;
+    if (ag && ag.z !== null && ag.z !== undefined) {
+      // Movement is subtracted so an impact cannot flip the reading; iOS reports z inverted
+      const z = ag.z - (lin?.z || 0);
+      const up = IS_IOS ? -z : z;
+      screenUp = screenUp === null ? up : screenUp * 0.8 + up * 0.2;
+    }
+
     if (lin && lin.x !== null && lin.y !== null) {
       const lx = IS_IOS ? lin.x : -lin.x;
       const ly = IS_IOS ? -lin.y : lin.y;
@@ -194,8 +204,10 @@ export function bindCardReveal({
       }
 
       const shakeMag = Math.hypot(lin.x, lin.y, lin.z || 0);
+      const faceDown = screenUp !== null && screenUp < -5;
       if (
         needsShakeMorph &&
+        !faceDown &&
         !isFlipped &&
         !dragging &&
         performance.now() - revealedAt > 550 &&
