@@ -24,9 +24,11 @@ import { drawLockClock } from './core/lockclock.js';
 import { createScreenStack } from './core/screens.js';
 import { bindTwoFingerHold, isMultiTouch } from './core/gesture.js';
 import { bindHomeBar } from './core/home-bar.js';
+import { enterCall, enterKeypad, enterLock, enterSheet, flyInHome, pressKey } from './core/choreography.js';
+import { installSpringVariables } from './core/springs.js';
 import { formatFrDate, renderLockView } from './views/lock.js';
 import { renderPasscodeView } from './views/passcode.js';
-import { calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
+import { PIECES, calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
 import { airdropCardHTML } from './views/airdrop.js';
 import { bindSlideToAnswer, formatCallTimer, renderCallView } from './views/call.js';
 import {
@@ -382,15 +384,7 @@ function mountAirDrop(lockEl, animate) {
   lockEl.appendChild(card);
   $('lockNotif')?.classList.add('is-hidden');
 
-  if (animate) {
-    card.animate(
-      [
-        { opacity: 0, transform: 'translate3d(0, 60px, 0) scale(0.9)' },
-        { opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)' }
-      ],
-      { duration: 460, easing: 'cubic-bezier(0.22, 1.2, 0.36, 1)' }
-    );
-  }
+  if (animate) enterSheet(card);
 
   card.querySelector('#airdropDecline').addEventListener('click', () => {
     motionTrigger.stop();
@@ -539,6 +533,7 @@ function bindTorch(button) {
 
 function bindLock(root) {
   const lockEl = root.querySelector('.lock-screen');
+  enterLock(root);
   bindSwipeToUnlock(lockEl);
   bindTorch($('torchBtn'));
 
@@ -614,17 +609,28 @@ function handleDigitPress(digit) {
     setTimeout(() => {
       state.enteredDigits = '';
       state.passcodeBusy = false;
-      go('unlocked', settings.unlockMode === 'card' ? 'card' : 'zoom-home');
+      if (settings.unlockMode === 'card') go('unlocked', 'card');
+      else if (state.customHomeImage) go('unlocked', 'zoom-home');
+      else {
+        go('unlocked', 'fly-home');
+        flyInHome(screens.current.querySelector('.home-screen'), PIECES);
+      }
     }, 140);
   }
 }
 
 function bindPasscode(root) {
+  enterKeypad(root);
   root.querySelectorAll('.key-btn[data-digit]').forEach((button) => {
-    const release = () => setTimeout(() => button.classList.remove('lit'), 40);
+    let bounce = () => {};
+    const release = () => {
+      bounce();
+      setTimeout(() => button.classList.remove('lit'), 40);
+    };
     button.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       button.classList.add('lit');
+      bounce = pressKey(button);
       handleDigitPress(button.dataset.digit);
     });
     button.addEventListener('pointerup', release);
@@ -824,6 +830,7 @@ function triggerShutterReveal() {
 }
 
 function bindCall(root) {
+  enterCall(root);
   ['callDecline', 'callQuickMsg', 'callQuickRemind', 'callHangup'].forEach((id) =>
     $(id)?.addEventListener('click', endCall)
   );
@@ -1144,6 +1151,9 @@ function preloadActiveAssets() {
   const setup = cardSetup();
   [
     './wallpaper.jpg',
+    './wallpaper-glass.jpg',
+    './home-wall.jpg',
+    './home-icons.webp',
     state.customHomeImage || './home.jpg',
     `./cards/${setup.card.id}.webp`,
     `./cards/${setup.decoy.id}.webp`,
@@ -1162,6 +1172,7 @@ function updateWeather() {
   });
 }
 
+installSpringVariables();
 fitStandaloneScreen();
 window.addEventListener('resize', fitStandaloneScreen);
 preloadActiveAssets();

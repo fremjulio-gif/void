@@ -11,6 +11,20 @@ const TILES = [
   ...[16, 106, 195, 285].map((x) => [x, 722])
 ];
 
+// The parts of public/home.jpg that fly in after the code, in points on a 375×812 screen
+export const PIECES = [
+  { box: [15, 66, 346, 166] }, // music
+  { box: [15, 244.7, 166.7, 166.3] }, // photo
+  { box: [194.3, 244.7, 166.7, 166.3], overlay: '.home-weather-overlay' },
+  ...[15, 104.3, 194.3, 283.7].map((x) => ({ box: [x, 423.7, 77, 76.6] })),
+  { box: [15, 512.7, 77, 77], overlay: '.home-cal-overlay' },
+  { box: [104.3, 512.7, 77, 77] },
+  { box: [194.3, 501.7, 88.4, 88] }, // with its badge
+  { box: [283.7, 501.7, 88.3, 88] }, // with its badge
+  { box: [163, 676, 49.4, 12], kind: 'dots' },
+  { box: [7, 709, 361, 96.4], kind: 'dock' }
+];
+
 export function calendarHTML(date = new Date()) {
   return `
     <span class="home-cal-weekday">${WEEKDAYS[date.getDay()]}</span>
@@ -37,7 +51,7 @@ export function renderHomeView({ customImage, weather }) {
 
   return `
     <div class="home-screen" style="background-image: ${image}">
-      <div class="home-glass" aria-hidden="true"><div style="background-image: ${image}"></div></div>
+      ${customImage ? `<div class="home-glass" aria-hidden="true"><div style="background-image: ${image}"></div></div>` : ''}
       <div class="home-relock-zone" id="homeRelockZone"></div>
       ${
         customImage

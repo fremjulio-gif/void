@@ -6,6 +6,10 @@ Application web PWA de démonstration de magie et mentalisme (format iPhone 13 m
 
 Elle n'apparaît que si on touche ou glisse le bas de l'écran (verrouillé, accueil, carte, notes). Glisser vers le haut depuis la carte ou les notes ramène à l'accueil. Le tout bord du bas reste à iOS.
 
+## Les animations
+
+Ressorts au format d'Apple (`src/core/springs.js`) et mise en scène façon iOS 26 (`src/core/choreography.js`) : touches du pavé qui tombent rangée par rangée, icônes qui arrivent une à une après le code, boutons en verre qui gonflent sous le doigt. Tout est coupé si « Réduire les animations » est activé. Les calques de l'accueil (`home-wall.jpg`, `home-icons.webp`) et le fond dépoli (`wallpaper-glass.jpg`) sont tirés de `home.jpg` et `wallpaper.jpg` : à refaire si ces images changent.
+
 ## Les routines
 
 1. **Code (#9)** — Écran verrouillé avec son cadenas (il tremble au balayage, comme quand Face ID ne reconnaît pas), balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).

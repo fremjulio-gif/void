@@ -1,3 +1,4 @@
+import { frost } from '../core/frost.js';
 import { ICON_CAMERA, ICON_TORCH } from '../core/icons.js';
 
 export function formatFrDate(date = new Date()) {
@@ -15,9 +16,9 @@ export function renderLockView({ statusBarHTML, aodDimmed }) {
       </div>
 
       <div class="lock-bottom">
-        <button class="glass-circle-btn" id="torchBtn" type="button" aria-label="Torche">${ICON_TORCH}</button>
+        <button class="glass-circle-btn" id="torchBtn" type="button" style="${frost(46, 704)}" aria-label="Torche">${ICON_TORCH}</button>
         <div class="lock-notif-count" id="lockNotif"><span class="lock-notif-dot"></span>1 notification</div>
-        <button class="glass-circle-btn" id="cameraBtn" type="button" aria-label="Appareil photo">${ICON_CAMERA}</button>
+        <button class="glass-circle-btn" id="cameraBtn" type="button" style="${frost(272, 704)}" aria-label="Appareil photo">${ICON_CAMERA}</button>
       </div>
     </div>
   `;

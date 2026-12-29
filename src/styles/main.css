@@ -13,6 +13,13 @@
   /* Height of a status bar that sits above the page, set at boot (main.js) */
   --status-out: 0px;
   --spring-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Replaced at boot by real springs (core/springs.js) */
+  --spring-press: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring-press-ms: 240ms;
+  --spring-release: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-release-ms: 420ms;
+  --spring-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-pop-ms: 380ms;
 }
 
 /* The page starts under the status bar: nothing to keep clear at the top, and
@@ -295,23 +302,28 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   padding: 0;
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.14);
-  background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.12), rgba(20, 20, 24, 0.46) 70%);
+  background-color: #17171c;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    inset 0 0 22px rgba(255, 255, 255, 0.07),
     0 8px 24px rgba(0, 0, 0, 0.38);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  isolation: isolate;
   color: #fff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), background 140ms ease-out;
+  transition:
+    transform var(--spring-release-ms) var(--spring-release),
+    box-shadow 260ms ease-out;
 }
 .glass-circle-btn:active {
-  transform: scale(1.18);
-  background: rgba(255, 255, 255, 0.2);
-  transition: transform 420ms ease-out, background 420ms ease-out;
+  transform: scale(1.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 0 40px rgba(255, 255, 255, 0.16),
+    0 12px 30px rgba(0, 0, 0, 0.45);
+  transition:
+    transform var(--spring-press-ms) var(--spring-press),
+    box-shadow 120ms ease-out;
 }
 
 .lock-notif-count {
@@ -445,11 +457,14 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   font-size: 17px;
   font-weight: 600;
   letter-spacing: -0.01em;
-  transition: background 180ms ease-out;
+  transition:
+    transform var(--spring-release-ms) var(--spring-release),
+    background 260ms ease-out;
 }
 .airdrop-btn:active {
+  transform: scale(1.06);
   background: rgba(255, 255, 255, 0.34);
-  transition: none;
+  transition: transform var(--spring-press-ms) var(--spring-press);
 }
 
 /* ---------------------------------------------------------------- Card stage (poker 63×88) */
@@ -580,7 +595,8 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   border: 1.3px solid #fff;
   transition: background 90ms ease-out;
 }
-.p-dot.filled { background: #fff; }
+.p-dot.filled { background: #fff; animation: dot-pop var(--spring-pop-ms) var(--spring-pop); }
+@keyframes dot-pop { from { transform: scale(1.7); } }
 
 .keypad {
   position: absolute;
@@ -593,31 +609,51 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   gap: 16px 24px;
 }
 
+/* Frosted glass keys. Each shows its patch of the blurred wallpaper (core/frost.js):
+   no live backdrop blur, so they can bounce */
 .key-btn {
+  position: relative;
   width: 78px;
   height: 78px;
   padding: 0;
   border: none;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.13);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(22px) saturate(160%);
-  -webkit-backdrop-filter: blur(22px) saturate(160%);
-  isolation: isolate;
-  transform: translateZ(0);
+  background-color: #101014;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.07),
+    inset 0 0 0 40px rgba(255, 255, 255, 0.13);
   color: #fff;
   font-family: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  /* Never scale an element carrying backdrop-filter: only the glow decays */
-  transition: background 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 .key-btn.lit {
-  background: rgba(255, 255, 255, 0.6);
-  transition: background 20ms linear;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 0 40px rgba(255, 255, 255, 0.52);
+  transition: box-shadow 30ms linear;
 }
+/* The light catching the rim: when a key lands and while it is held */
+.key-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 14%, rgba(255, 255, 255, 0.5), transparent 52%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.42),
+    inset 0 -8px 16px rgba(255, 255, 255, 0.12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 420ms ease-out;
+}
+.key-btn.lit .key-glass { opacity: 1; transition: opacity 30ms linear; }
+.key-num,
+.key-sub { position: relative; }
 .key-num {
   font-size: 34px;
   line-height: 1;
@@ -1248,4 +1284,55 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   .airdrop-btn {
     border: 1px solid rgba(255, 255, 255, 0.55);
   }
+}
+
+/* ---------------------------------------------------------------- Glass buttons under the finger (iOS 26) */
+
+.call-round,
+.call-grid-btn,
+.notes-pill-btn,
+.notes-done-btn,
+.notes-capsule-btn {
+  transition:
+    transform var(--spring-release-ms) var(--spring-release),
+    background 260ms ease-out,
+    color 120ms ease-out,
+    filter 200ms ease-out;
+}
+.call-round:active,
+.call-grid-btn:active,
+.notes-pill-btn:active,
+.notes-capsule-btn:active {
+  transform: scale(1.15);
+  filter: brightness(1.2);
+  transition: transform var(--spring-press-ms) var(--spring-press);
+}
+.notes-done-btn:active {
+  transform: scale(1.1);
+  transition: transform var(--spring-press-ms) var(--spring-press);
+}
+
+/* ---------------------------------------------------------------- Icons flying in after the code */
+
+.home-fly {
+  position: absolute;
+  inset: 0;
+  z-index: 58;
+  overflow: hidden;
+  pointer-events: none;
+}
+.home-fly-plate,
+.home-fly-veil {
+  position: absolute;
+  inset: 0;
+}
+.home-fly-plate { background: url('/home-wall.jpg') center / 100% 100% no-repeat; }
+/* A breath of frosted glass where the keypad was */
+.home-fly-veil {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.14));
+}
+.home-piece {
+  position: absolute;
+  background-image: url('/home-icons.webp');
+  background-repeat: no-repeat;
 }

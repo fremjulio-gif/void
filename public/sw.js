@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v25';
+const CACHE_NAME = 'void-v26';
 
 const CORE_ASSETS = [
   './',
@@ -6,6 +6,9 @@ const CORE_ASSETS = [
   './manifest.json',
   './wallpaper.jpg',
   './home.jpg',
+  './home-wall.jpg',
+  './home-icons.webp',
+  './wallpaper-glass.jpg',
   './icon-notes.png',
   './icon-void.png'
 ];
