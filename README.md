@@ -2,6 +2,10 @@
 
 Application web PWA de démonstration de magie et mentalisme (format iPhone 13 mini, style iOS 26 Liquid Glass). Fonctionne hors ligne et n'utilise jamais le micro.
 
+## La barre du bas
+
+Elle n'apparaît que si on touche ou glisse le bas de l'écran (verrouillé, accueil, carte, notes). Glisser vers le haut depuis la carte ou les notes ramène à l'accueil. Le tout bord du bas reste à iOS.
+
 ## Les routines
 
 1. **Code (#9)** — Écran verrouillé avec son cadenas (il tremble au balayage, comme quand Face ID ne reconnaît pas), balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).

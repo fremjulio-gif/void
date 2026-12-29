@@ -185,18 +185,23 @@ body {
   background: rgba(255, 255, 255, 0.52);
 }
 
-.home-indicator {
+/* The iPhone's bottom bar (134×5, 8 from the edge), seen only when the bottom is touched */
+.home-bar {
   position: absolute;
   left: 50%;
   bottom: 8px;
-  transform: translateX(-50%);
+  transform: translate3d(-50%, 5px, 0);
   width: 134px;
   height: 5px;
   border-radius: 99px;
   background: rgba(255, 255, 255, 0.92);
-  z-index: 30;
+  z-index: 75;
+  opacity: 0;
   pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.35s var(--spring-ease);
 }
+.home-bar.visible { opacity: 1; transform: translate3d(-50%, 0, 0); }
+.home-bar.dragging { transition: opacity 0.3s ease; }
 
 .arm-dot {
   position: absolute;
@@ -1070,6 +1075,45 @@ html.status-outside #app.has-face-lock::after { opacity: 0; }
   background-position: center;
   background-size: cover;
   background-repeat: no-repeat;
+}
+
+/* A frosted copy of the home screen, seen only while unlocking. It is blurred at a
+   quarter of the size then scaled up, and only its opacity moves */
+.home-glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  z-index: 58;
+  pointer-events: none;
+  /* The blur thins out at the edges: keep the sharp picture from showing through */
+  background-color: #140f1c;
+}
+.home-glass > div {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 25%;
+  height: 25%;
+  background-position: center;
+  background-size: cover;
+  filter: blur(5px) saturate(1.6) brightness(1.15);
+  transform: scale(4);
+  transform-origin: top left;
+}
+.home-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.09));
+}
+
+.home-behind {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .home-relock-zone {

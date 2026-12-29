@@ -78,7 +78,7 @@ function noteRow({ id, title, date, snippet, locked }) {
   `;
 }
 
-export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNoteText, noteTime }) {
+export function renderNotesListView({ statusBarHTML, liveNoteText, noteTime }) {
   const preview = splitNotePreview(liveNoteText);
   const sections = [
     ["Aujourd'hui", [{ id: 'magic', title: preview.title, date: noteTime, snippet: preview.snippet }]]
@@ -115,7 +115,6 @@ export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNote
         </div>
         <button class="notes-pill-btn notes-compose-btn" id="notesNew" type="button" aria-label="Nouvelle note">${ICON_COMPOSE}</button>
       </div>
-      ${homeIndicatorHTML()}
     </div>
   `;
 }
@@ -125,7 +124,7 @@ export function renderNotesListView({ statusBarHTML, homeIndicatorHTML, liveNote
  * - Top: circular Back (<), circular Undo, fused Liquid Glass pill (Share + •••)
  * - Bottom: fused 3-tool Liquid Glass pill (Checklist, Paperclip, Markup) + circular Compose
  */
-export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, text }) {
+export function renderNoteEditorView({ statusBarHTML, text }) {
   const hasText = Boolean(String(text || '').trim());
   return `
     <div class="notes-screen note-editor-screen">
@@ -159,7 +158,6 @@ export function renderNoteEditorView({ statusBarHTML, homeIndicatorHTML, text })
         </div>
         <button class="notes-pill-btn notes-glass-circle ${hasText ? '' : 'is-dim'}" id="noteEditorNew" type="button" aria-label="Nouvelle note">${ICON_COMPOSE}</button>
       </div>
-      ${homeIndicatorHTML()}
     </div>
   `;
 }

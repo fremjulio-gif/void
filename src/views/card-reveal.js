@@ -25,8 +25,7 @@ export function renderCardRevealStage({
   shakeChange = false,
   backColor = 'red',
   startSide = 'back',
-  scalePct = 100,
-  homeIndicatorHTML
+  scalePct = 100
 }) {
   const flippedClass = startSide === 'back' ? 'is-flipped' : '';
   const scaleFactor = Math.max(0.7, Math.min(1.15, Number(scalePct || 100) / 100));
@@ -43,7 +42,6 @@ export function renderCardRevealStage({
           </div>
         </div>
       </div>
-      ${homeIndicatorHTML()}
     </div>
   `;
 }

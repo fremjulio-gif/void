@@ -7,7 +7,7 @@ import { prefersReducedMotion } from './motion.js';
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
 // Transitions where the outgoing screen has to stay above the incoming one
-const OLD_ON_TOP = new Set(['pop', 'close-to-icon']);
+const OLD_ON_TOP = new Set(['pop', 'close-to-icon', 'swipe-home']);
 
 function iconTransform(rect) {
   const sx = rect.width / window.innerWidth;
@@ -15,7 +15,7 @@ function iconTransform(rect) {
   return `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${sx}, ${sy})`;
 }
 
-function frames(type, { rect, fromY = 0 }) {
+function frames(type, { rect, fromY = 0, from, radius }) {
   const full = 'translate3d(0, 0, 0) scale(1)';
   switch (type) {
     case 'fade':
@@ -39,11 +39,35 @@ function frames(type, { rect, fromY = 0 }) {
         next: [{ opacity: 0, transform: 'translate3d(0, -28%, 0)' }, { opacity: 1, transform: full }],
         prev: [{ opacity: 1 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }]
       };
-    case 'zoom-home':
+    case 'zoom-home': // the keypad melts into frosted glass, then the home screen comes into focus
       return {
-        duration: 440,
-        next: [{ opacity: 0, transform: 'scale(1.14)' }, { opacity: 1, offset: 0.55 }, { opacity: 1, transform: 'scale(1)' }],
-        prev: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.92)', offset: 0.45 }, { opacity: 0 }]
+        duration: 760,
+        easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+        next: [{ transform: 'scale(1.16)' }, { transform: 'scale(1)' }],
+        prev: [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.1)' }],
+        prevTiming: { duration: 300, easing: 'ease-out' },
+        also: [
+          { frames: [{ opacity: 0 }, { opacity: 1 }], timing: { duration: 240, easing: 'ease-out' } },
+          {
+            selector: '.home-glass',
+            frames: [{ opacity: 1 }, { opacity: 0 }],
+            timing: { duration: 560, delay: 140, easing: 'ease-in-out' }
+          }
+        ]
+      };
+    case 'swipe-home': // the app shrinks away from where the finger left it
+      return {
+        duration: 420,
+        next: [{ transform: 'scale(1.08)' }, { transform: 'scale(1)' }],
+        prev: [
+          { opacity: 1, transform: from || full, borderRadius: radius || '0px' },
+          { opacity: 1, offset: 0.45 },
+          {
+            opacity: 0,
+            transform: `translate3d(${window.innerWidth * 0.38}px, ${window.innerHeight * 0.3}px, 0) scale(0.24)`,
+            borderRadius: '60px'
+          }
+        ]
       };
     case 'card':
       return {
@@ -78,7 +102,7 @@ function frames(type, { rect, fromY = 0 }) {
         duration: 360,
         next: [{ opacity: 0.4, transform: 'scale(0.92)' }, { opacity: 1, transform: 'scale(1)' }],
         prev: [
-          { opacity: 1, transform: full, borderRadius: '0px' },
+          { opacity: 1, transform: from || full, borderRadius: radius || '0px' },
           { opacity: 1, offset: 0.6 },
           { opacity: 0, transform: iconTransform(rect), borderRadius: '28% / 14%' }
         ]
@@ -120,16 +144,23 @@ export function createScreenStack(container) {
       return next;
     }
 
-    const timing = { duration: spec.duration, easing: EASE, fill: 'both' };
+    const timing = { duration: spec.duration, easing: spec.easing || EASE, fill: 'both' };
     next.style.transformOrigin = type === 'from-icon' ? 'top left' : 'center';
-    prev.style.transformOrigin = type === 'close-to-icon' ? 'top left' : 'center';
+    prev.style.transformOrigin = type === 'close-to-icon' || opts.from || type === 'swipe-home' ? 'top left' : 'center';
     const incoming = next.animate(spec.next, timing);
-    const outgoing = prev.animate(spec.prev, timing);
+    const outgoing = prev.animate(spec.prev, { ...timing, ...spec.prevTiming });
+    const extras = (spec.also || []).map((layer) =>
+      (layer.selector ? next.querySelector(layer.selector) : next)?.animate(layer.frames, {
+        fill: 'both',
+        ...layer.timing
+      })
+    );
     outgoing.finished.then(() => prev.remove()).catch(() => {});
     // Drop the animation afterwards so backdrop blurs sample the wallpaper again
     incoming.finished
       .then(() => {
         incoming.cancel();
+        extras.forEach((a) => a?.cancel());
         next.style.transformOrigin = '';
       })
       .catch(() => {});

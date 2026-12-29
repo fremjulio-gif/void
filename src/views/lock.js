@@ -5,7 +5,7 @@ export function formatFrDate(date = new Date()) {
   return raw.charAt(0).toUpperCase() + raw.slice(1);
 }
 
-export function renderLockView({ statusBarHTML, homeIndicatorHTML, aodDimmed }) {
+export function renderLockView({ statusBarHTML, aodDimmed }) {
   return `
     <div class="lock-screen ${aodDimmed ? 'is-aod' : ''}">
       ${statusBarHTML()}
@@ -19,7 +19,6 @@ export function renderLockView({ statusBarHTML, homeIndicatorHTML, aodDimmed }) 
         <div class="lock-notif-count" id="lockNotif"><span class="lock-notif-dot"></span>1 notification</div>
         <button class="glass-circle-btn" id="cameraBtn" type="button" aria-label="Appareil photo">${ICON_CAMERA}</button>
       </div>
-      ${homeIndicatorHTML()}
     </div>
   `;
 }

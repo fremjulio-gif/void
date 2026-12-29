@@ -23,6 +23,7 @@ import { prefersReducedMotion, projectMomentum, rubberband, runSpring } from './
 import { drawLockClock } from './core/lockclock.js';
 import { createScreenStack } from './core/screens.js';
 import { bindTwoFingerHold, isMultiTouch } from './core/gesture.js';
+import { bindHomeBar } from './core/home-bar.js';
 import { formatFrDate, renderLockView } from './views/lock.js';
 import { renderPasscodeView } from './views/passcode.js';
 import { calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
@@ -58,6 +59,7 @@ const state = {
   motionStatus: 'idle', // 'idle' | 'armed' | 'denied'
 
   airdropVisible: false,
+  atHome: false, // the card was swiped away: show the home screen instead
 
   enteredDigits: '',
   passcodeAttempts: 0,
@@ -90,8 +92,10 @@ const app = document.getElementById('app');
 app.innerHTML = `
   <div class="phone-shell">
     <div class="wallpaper" id="wallpaperEl" style="background-image: url('./wallpaper.jpg')"></div>
+    <div class="home-behind" id="homeBehind"></div>
     <div id="screens"></div>
     <div class="face-lock" id="faceLock" aria-hidden="true">${ICON_FACEID_LOCK}</div>
+    <div class="home-bar" id="homeBar" aria-hidden="true"></div>
     <div id="menuLayer"></div>
     <div class="arm-dot" id="armDot"></div>
   </div>
@@ -99,6 +103,7 @@ app.innerHTML = `
 const wallpaper = document.getElementById('wallpaperEl');
 const screens = createScreenStack(document.getElementById('screens'));
 const faceLock = document.getElementById('faceLock');
+const homeBehind = document.getElementById('homeBehind');
 const $ = (id) => document.getElementById(id);
 
 // ---------------------------------------------------------------- chrome
@@ -157,10 +162,6 @@ function statusBarHTML() {
   `;
 }
 
-function homeIndicatorHTML() {
-  return fakeChrome() ? '<div class="home-indicator"></div>' : '';
-}
-
 function updateArmDot() {
   $('armDot').classList.toggle('visible', Boolean(settings.showArmDot) && state.motionStatus === 'armed');
 }
@@ -217,7 +218,10 @@ const power = new PowerLifecycle({
 
 // The card is shown by its own screen, or as the "Photo" right after the passcode
 function showsCard() {
-  return state.screen === 'cardReveal' || (state.screen === 'unlocked' && settings.unlockMode === 'card');
+  return (
+    state.screen === 'cardReveal' ||
+    (state.screen === 'unlocked' && settings.unlockMode === 'card' && !state.atHome)
+  );
 }
 
 function syncWakeLock() {
@@ -304,11 +308,10 @@ function viewHTML() {
       shakeChange: setup.shakeChange,
       backColor: settings.cardBackColor || 'red',
       startSide: setup.startSide,
-      scalePct: settings.cardScalePct || 100,
-      homeIndicatorHTML
+      scalePct: settings.cardScalePct || 100
     });
   }
-  const chrome = { statusBarHTML, homeIndicatorHTML };
+  const chrome = { statusBarHTML };
   switch (state.screen) {
     case 'lock':
       return renderLockView({ ...chrome, aodDimmed: state.aodDimmed });
@@ -361,6 +364,7 @@ function render(transition = 'none', opts) {
   const root = screens.show(viewHTML(), transition, opts);
   bindScreen(root);
   refreshClock();
+  if (!barAllowed()) homeBar.hide();
 }
 
 function go(screen, transition, opts) {
@@ -563,6 +567,7 @@ function passcodeLength() {
 function openPasscodeScreen(fromY = 0) {
   unlockAudio();
   state.aodDimmed = false;
+  state.atHome = false;
   state.enteredDigits = '';
   state.passcodeAttempts = 0;
   state.passcodeBusy = false;
@@ -674,6 +679,91 @@ function bindCard() {
     }
   });
 }
+
+// ---------------------------------------------------------------- Bottom bar
+
+function barAllowed() {
+  if (menu?.isOpen()) return false;
+  if (state.screen === 'lock') return !state.aodDimmed;
+  return ['unlocked', 'cardReveal', 'notes', 'noteEditor'].includes(state.screen);
+}
+
+// What a swipe up closes. The lock screen has its own swipe, the home screen has nothing to close
+const inApp = () => showsCard() || state.screen === 'notes' || state.screen === 'noteEditor';
+
+/** The home screen, seen around the app while it shrinks. */
+function showHomeBehind() {
+  if (homeBehind.childElementCount) return;
+  homeBehind.innerHTML = renderHomeView({ customImage: state.customHomeImage, weather: state.weather });
+  homeBehind.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
+}
+
+// The app follows the finger and shrinks, like on an iPhone
+function dragApp(dy) {
+  if (!inApp()) return;
+  const screen = screens.current;
+  showHomeBehind();
+  const scale = 1 - Math.min(1, -dy / 320) * 0.3;
+  const x = (screen.offsetWidth * (1 - scale)) / 2;
+  const y = (screen.offsetHeight * (1 - scale)) / 2 + dy * 0.45;
+  screen.getAnimations().forEach((a) => a.cancel());
+  screen.style.transformOrigin = 'top left';
+  screen.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`;
+  screen.style.borderRadius = `${Math.min(44, -dy / 2)}px`;
+}
+
+function settleApp() {
+  const screen = screens.current;
+  const { transform, borderRadius } = screen.style;
+  if (!transform) return;
+  screen.style.transform = '';
+  screen.style.borderRadius = '';
+  screen
+    .animate(
+      [
+        { transform, borderRadius },
+        { transform: 'translate3d(0, 0, 0) scale(1)', borderRadius: '0px' }
+      ],
+      { duration: 320, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    )
+    .finished.then(() => {
+      if (screen.style.transform) return; // grabbed again
+      screen.style.transformOrigin = '';
+      homeBehind.innerHTML = '';
+    })
+    .catch(() => {});
+}
+
+function goHome() {
+  const { transform: from, borderRadius: radius } = screens.current.style;
+  let origin = null;
+  if (showsCard()) {
+    motionTrigger.stop();
+    clearPendingTimers();
+    state.airdropVisible = false;
+  } else {
+    origin = state.notesOrigin;
+    state.notesOrigin = null;
+    document.activeElement?.blur?.();
+    stopCorrection();
+  }
+  showHomeBehind();
+  state.atHome = true;
+  go('unlocked', origin ? 'close-to-icon' : 'swipe-home', { rect: origin, from, radius });
+  setTimeout(() => {
+    homeBehind.innerHTML = '';
+  }, 450);
+}
+
+const homeBar = bindHomeBar($('homeBar'), {
+  isAvailable: barAllowed,
+  onMove: dragApp,
+  onEnd: ({ dy, velocity, cancelled }) => {
+    if (!inApp()) return;
+    if (!cancelled && (dy < -90 || (velocity < -500 && dy < -30))) goHome();
+    else settleApp();
+  }
+});
 
 // ---------------------------------------------------------------- Call (#1)
 
@@ -962,6 +1052,7 @@ function startRoutine({ arm = true } = {}) {
   clearInterval(state.callTimerId);
   Object.assign(state, {
     airdropVisible: false,
+    atHome: false,
     enteredDigits: '',
     passcodeAttempts: 0,
     passcodeBusy: false,

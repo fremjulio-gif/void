@@ -61,7 +61,7 @@ function gridItem(label, icon, { id = '', extra = '' } = {}) {
   `;
 }
 
-export function renderCallView({ statusBarHTML, homeIndicatorHTML, settings, state }) {
+export function renderCallView({ statusBarHTML, settings, state }) {
   const caller = escapeHTML(settings.callerName || 'Numéro masqué');
   const incoming = state.callStatus === 'incoming';
 
@@ -90,7 +90,6 @@ export function renderCallView({ statusBarHTML, homeIndicatorHTML, settings, sta
               </div>
             </div>`
       }
-      ${homeIndicatorHTML()}
     </div>
   `;
 }

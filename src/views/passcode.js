@@ -5,7 +5,7 @@ const KEYS = [
   [null], ['0', ''], [null]
 ];
 
-export function renderPasscodeView({ statusBarHTML, homeIndicatorHTML, length }) {
+export function renderPasscodeView({ statusBarHTML, length }) {
   return `
     <div class="passcode-screen">
       ${statusBarHTML()}
@@ -24,7 +24,6 @@ export function renderPasscodeView({ statusBarHTML, homeIndicatorHTML, length })
         <button class="pc-foot left" id="passcodeUrgence" type="button">Urgence</button>
         <button class="pc-foot right" id="passcodeRightAction" type="button">Annuler</button>
       </div>
-      ${homeIndicatorHTML()}
     </div>
   `;
 }

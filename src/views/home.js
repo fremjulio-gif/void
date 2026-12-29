@@ -31,11 +31,13 @@ export function weatherHTML(w) {
 }
 
 export function renderHomeView({ customImage, weather }) {
+  const image = `url('${customImage || './home.jpg'}')`;
   const tile = ([x, y]) =>
     `<button class="home-tile" type="button" tabindex="-1" aria-hidden="true" style="left:${(x / 375) * 100}%;top:${(y / 812) * 100}%"></button>`;
 
   return `
-    <div class="home-screen" style="background-image: url('${customImage || './home.jpg'}')">
+    <div class="home-screen" style="background-image: ${image}">
+      <div class="home-glass" aria-hidden="true"><div style="background-image: ${image}"></div></div>
       <div class="home-relock-zone" id="homeRelockZone"></div>
       ${
         customImage
