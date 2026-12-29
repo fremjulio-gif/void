@@ -1,4 +1,4 @@
-/* Disguised settings page: plain iOS dark grouped list, nothing that names a trick */
+/* Settings page: plain iOS dark grouped list, plain words */
 .ms {
   position: absolute;
   inset: 0;
@@ -38,8 +38,6 @@
   transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .ms-circle:active { transform: scale(0.88); }
-.ms-confirm { background: #0a84ff; }
-.ms-confirm[hidden] { visibility: hidden; display: flex; }
 
 .ms-scroll {
   flex: 1;
@@ -51,26 +49,11 @@
 }
 
 .ms-title {
-  position: relative;
   margin: 12px 4px 4px;
   font-size: 34px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-
-.ms-peek {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0;
-  color: rgba(235, 235, 245, 0.6);
-  opacity: 0;
-  pointer-events: none;
-}
-.ms-peek.show { opacity: 1; }
 
 .ms-head {
   margin: 24px 16px 8px;
@@ -92,6 +75,8 @@
   overflow: hidden;
 }
 .ms-group > * + * { border-top: 0.5px solid rgba(84, 84, 88, 0.65); }
+.ms-group + .ms-group,
+.ms-foot + .ms-group { margin-top: 24px; }
 
 .ms-row {
   display: flex;
@@ -118,12 +103,6 @@
   color: rgba(235, 235, 245, 0.6);
   font-variant-numeric: tabular-nums;
 }
-.ms-value em {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-}
-
 .ms-chevron {
   width: 8px;
   height: 8px;
@@ -139,8 +118,6 @@
   border-radius: 999px;
   background: rgba(118, 118, 128, 0.24);
 }
-.ms-row > .ms-seg:only-child { width: 100%; }
-.ms-row > .ms-seg:only-child button { padding: 0 4px; }
 .ms-seg button {
   flex: 1;
   min-width: 40px;
@@ -225,67 +202,99 @@
   justify-content: space-between;
 }
 
-.ms-sample {
-  height: 50px;
-  margin: 8px 0 6px;
-  overflow: hidden;
-  line-height: 1.3;
-  color: rgba(235, 235, 245, 0.8);
-}
-
-.ms-steps {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  height: 40px;
-  touch-action: none;
-}
-.ms-steps small { font-size: 13px; }
-.ms-steps big { font-size: 23px; }
-
-.ms-track {
-  position: relative;
-  flex: 1;
-  height: 4px;
-  display: flex;
-  justify-content: space-between;
-  background: rgba(120, 120, 128, 0.36);
-  border-radius: 2px;
-  margin: 0 8px;
-}
-.ms-track i {
-  width: 2px;
-  height: 10px;
-  margin-top: -3px;
-  border-radius: 1px;
-  background: rgba(235, 235, 245, 0.28);
-}
-.ms-track b {
-  position: absolute;
-  top: -10px;
-  width: 38px;
-  height: 24px;
-  margin-left: -19px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
-}
-
 .ms-range {
   width: 100%;
   margin-top: 10px;
   accent-color: #0a84ff;
 }
 
-.ms-tints {
+/* Start lines: tap to start, ⓘ for that line's settings */
+.ms-mode {
   display: flex;
-  gap: 14px;
+  align-items: stretch;
 }
-.ms-tints button {
-  width: 32px;
-  height: 32px;
+.ms-go {
+  flex: 1;
+  min-width: 0;
+  min-height: 62px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 16px;
+  border: none;
+  background: none;
+  text-align: left;
+}
+.ms-go strong { font-size: 17px; font-weight: 500; }
+.ms-go small { font-size: 13px; color: rgba(235, 235, 245, 0.6); }
+.ms-go:active,
+.ms-info:active { background: #2c2c2e; }
+.ms-info {
+  width: 60px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.ms-info i {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid #0a84ff;
   border-radius: 50%;
-  border: 3px solid #1c1c1e;
-  background: var(--tint);
+  color: #0a84ff;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 19px;
+  text-align: center;
 }
-.ms-tints button.on { box-shadow: 0 0 0 2px #fff; }
+
+.ms .ms-primary {
+  display: block;
+  width: 100%;
+  height: 50px;
+  margin-top: 24px;
+  border: none;
+  border-radius: 999px;
+  background: #0a84ff;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+/* Image picker */
+.ms-picked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.ms-picked img {
+  width: 112px;
+  aspect-ratio: 63 / 88;
+  border-radius: 8px;
+}
+.ms-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 8px;
+  padding: 12px;
+}
+.ms-grid button {
+  height: 40px;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  background: rgba(118, 118, 128, 0.24);
+  font-size: 17px;
+  font-weight: 600;
+}
+.ms-grid button.on { background: #fff; color: #000; }
+.ms-suits { grid-template-columns: repeat(4, 1fr); }
+.ms-suits button { height: 52px; font-size: 26px; }
+.ms-suits button.red { color: #ff453a; }

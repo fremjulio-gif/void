@@ -1,25 +1,35 @@
 /**
- * The settings menu, disguised as an ordinary iOS display-settings page.
- *
- * Cipher for the performer (hold the page title to see it in clear):
- *   "Taille du texte" 1…13 pt  → card value A, 2…10, J, Q, K
- *   "Teinte" red/orange/blue/green → Cœur / Carreau / Pique / Trèfle
- *   "Balance des blancs" warm/cold → red / blue Bicycle back
- * A discreet "Réf." line under the tints spells out the chosen card.
+ * Settings menu, opened with a two-finger hold: an ordinary-looking iOS list in plain
+ * words. Tapping a line starts it at once; its ⓘ holds that line's own settings.
  */
 import './../styles/menu.css';
-import { RANKS, getCardById } from '../core/cards.js';
-import { ICON_CHECK, ICON_CHEVRON_LEFT } from '../core/icons.js';
+import { RANKS, SUITS, getCardById } from '../core/cards.js';
+import { ICON_CHEVRON_LEFT } from '../core/icons.js';
 import { escapeHTML } from './notes.js';
 
-const TINTS = [
-  ['H', '#ff453a', 'Rouge'],
-  ['D', '#ff9f0a', 'Orange'],
-  ['S', '#0a84ff', 'Bleu'],
-  ['C', '#30d158', 'Vert']
+// [settings.activeTrick, name, what shows up on screen, has its own settings]
+const MODES = [
+  ['aces', 'As', 'Pique, puis trèfle en secouant', false],
+  ['passcode', 'Code', 'Écran verrouillé et code', true],
+  ['airdrop', 'AirDrop', 'Réception d’une image', true],
+  ['call', 'Appel', 'Appel entrant', true],
+  ['notes', 'Notes', 'Liste de notes', true]
 ];
 
-const TITLES = { main: 'Affichage', voice: 'Message vocal', model: 'Modèle', decoy: 'Police secondaire' };
+const PAGES = {
+  main: { title: 'Réglages' },
+  passcode: { title: 'Code', parent: 'main' },
+  airdrop: { title: 'AirDrop', parent: 'main' },
+  call: { title: 'Appel', parent: 'main' },
+  notes: { title: 'Notes', parent: 'main' },
+  image: { title: 'Image', parent: 'main' },
+  advanced: { title: 'Autres réglages', parent: 'main' },
+  decoy: { title: 'Avant la secousse', parent: 'advanced' },
+  voice: { title: 'Phrase dite', parent: 'call' },
+  model: { title: 'Texte de la note', parent: 'notes' }
+};
+
+const DELAYS = [1, 3, 5, 7, 10, 15, 25];
 
 const segmented = (key, options, current) => `
   <div class="ms-seg">
@@ -34,15 +44,24 @@ const segmented = (key, options, current) => `
 const toggle = (key, on) =>
   `<button type="button" class="ms-switch ${on ? 'on' : ''}" data-toggle="${key}" role="switch" aria-checked="${on}" aria-label="${key}"><i></i></button>`;
 
-const select = (key, options, current, unit) => `
+const select = (key, options, current) => `
   <select class="ms-select" data-field="${key}">
-    ${options.map((o) => `<option value="${o}" ${Number(current) === o ? 'selected' : ''}>${o} ${unit}</option>`).join('')}
+    ${options.map((o) => `<option value="${o}" ${Number(current) === o ? 'selected' : ''}>${o} s</option>`).join('')}
   </select>`;
 
-const row = (label, control, extra = '') => `<div class="ms-row ${extra}"><span>${label}</span>${control}</div>`;
+const textInput = (key, value) => `<input class="ms-input" data-text="${key}" value="${escapeHTML(value)}" />`;
+
+const range = (label, key, [min, max, step], value, out = '') => `
+  <div class="ms-block">
+    <div class="ms-block-head"><span>${label}</span>${out}</div>
+    <input class="ms-range" type="range" min="${min}" max="${max}" step="${step}" data-range="${key}" value="${value}" />
+  </div>`;
+
+const row = (label, control) => `<div class="ms-row"><span>${label}</span>${control}</div>`;
 const link = (label, page, value = '') =>
   `<button type="button" class="ms-row ms-link" data-page="${page}"><span>${label}</span><span class="ms-value">${value}<i class="ms-chevron"></i></span></button>`;
-const action = (label, act) => `<button type="button" class="ms-row ms-action" data-act="${act}">${label}</button>`;
+const action = (label, act, attrs = '') =>
+  `<button type="button" class="ms-row ms-action" data-act="${act}" ${attrs}>${label}</button>`;
 
 const group = (title, rows, footer = '') => `
   ${title ? `<h2 class="ms-head">${title}</h2>` : ''}
@@ -50,180 +69,164 @@ const group = (title, rows, footer = '') => `
   ${footer ? `<p class="ms-foot">${footer}</p>` : ''}
 `;
 
-// U+FE0E keeps the suit as plain text instead of an emoji on iOS
-const cardRef = (card) => `${card.rankLabel}${card.symbol}\uFE0E`;
+const startButton = (mode) => `<button type="button" class="ms-primary" data-run="${mode}">Lancer</button>`;
+const tryWithoutSensor = (mode) => group('', [action('Essayer sans toucher la table', 'preview', `data-mode="${mode}"`)]);
 
-function cardPicker(id, key) {
-  const card = getCardById(id);
-  const value = RANKS.findIndex((r) => r.code === card.rankCode) + 1;
-  return group('Texte', [
-    `<div class="ms-block">
-       <div class="ms-block-head"><span>Taille du texte</span><span class="ms-value" data-out="${key}">${value} pt</span></div>
-       <p class="ms-sample" data-sample="${key}" style="font-size:${11 + value * 0.5}px">Les apps compatibles ajusteront la taille du texte.</p>
-       <div class="ms-steps" data-steps="${key}">
-         <small>A</small>
-         <div class="ms-track">
-           ${RANKS.map(() => '<i></i>').join('')}
-           <b style="left:${((value - 1) / 12) * 100}%"></b>
-         </div>
-         <big>A</big>
-       </div>
-     </div>`,
-    row(
-      'Teinte',
-      `<div class="ms-tints">${TINTS.map(
-        ([suit, color, name]) =>
-          `<button type="button" class="${card.suitCode === suit ? 'on' : ''}" style="--tint:${color}" data-tint="${suit}" data-target="${key}" aria-label="${name}"></button>`
-      ).join('')}</div>`
-    )
-  ], `Réf. <span data-ref="${key}">${cardRef(card)}</span>`);
-}
+// U+FE0E keeps the suit as plain text instead of an emoji on iOS
+const shortName = (card) => `${card.rankLabel}${card.symbol}\uFE0E`;
 
 export function createMenu(layer, api) {
   const { settings } = api;
   let root = null;
   let page = 'main';
-  let peekTimer = null;
 
   const save = () => api.save();
-  const usesCard = () =>
-    settings.activeTrick === 'airdrop' ||
-    settings.activeTrick === 'call' ||
-    (settings.activeTrick === 'passcode' && settings.unlockMode === 'card');
 
-  function trickGroup() {
-    // The aces routine has nothing to set: its two cards are fixed
-    if (settings.activeTrick === 'aces') return '';
-
-    const sensorDelay = (label, key) => row(label, select(key, [1, 3, 5, 7, 10, 15, 25], settings[key], 's'));
-
-    if (settings.activeTrick === 'passcode') {
-      return group(
-        'Verrouillage',
-        [
-          row('Ensuite', segmented('unlockMode', [['homescreen', 'Accueil'], ['card', 'Photo']], settings.unlockMode)),
-          row('Longueur du code', segmented('passcodeLength', [[4, '4'], [6, '6']], settings.passcodeLength)),
-          row('Essais', segmented('unlockOnAttempt', [[1, '1'], [2, '2'], [3, '3']], settings.unlockOnAttempt)),
-          `<label class="ms-row ms-link"><span>Fond d'écran</span><span class="ms-value">${api.hasHomeImage() ? 'Photo' : 'Par défaut'}<i class="ms-chevron"></i></span><input type="file" accept="image/*" data-file="home" hidden /></label>`,
-          ...(api.hasHomeImage() ? [action('Rétablir le fond d’écran', 'clear-home')] : []),
-          action('Effacer l’historique', 'reset-code')
-        ],
-        settings.lastEnteredCode ? `Référence ${escapeHTML(settings.lastEnteredCode)}` : ''
-      );
-    }
-
-    if (settings.activeTrick === 'airdrop') {
-      return group('AirDrop', [
-        row('Nom visible', `<input class="ms-input" data-text="senderName" value="${escapeHTML(settings.senderName)}" />`),
-        row('Vignette', segmented('airdropThumbMode', [['blur', 'Flou'], ['doc', 'Fichier'], ['card', 'Image']], settings.airdropThumbMode)),
-        row('Toujours activé', toggle('aodStandby', settings.aodStandby)),
-        sensorDelay('Verrouillage auto', 'backupDelaySec')
-      ]);
-    }
-
-    if (settings.activeTrick === 'call') {
-      return group('Téléphone', [
-        row('Nom affiché', `<input class="ms-input" data-text="callerName" value="${escapeHTML(settings.callerName)}" />`),
-        row('Réponse', segmented('callAnswerStyle', [['slide', 'Glisser'], ['buttons', 'Toucher']], settings.callAnswerStyle)),
-        row('Toujours activé', toggle('aodStandby', settings.aodStandby)),
-        sensorDelay('Sonnerie après', 'callDelaySec'),
-        link('Message vocal', 'voice')
-      ]);
-    }
-
-    return group('Notes', [
-      row('Correction auto', segmented('noteStyle', [['retype', 'Réécrire'], ['strike', 'Barrer']], settings.noteStyle)),
-      row('Délai', select('noteDelaySec', [1, 2, 3, 5, 8], settings.noteDelaySec, 's')),
-      link('Modèle', 'model')
-    ]);
-  }
-
-  function mainPage() {
-    const armed = getCardById(settings.armedCardId);
-    const decoy = getCardById(settings.decoyCardId);
-    const decoyValue = RANKS.findIndex((r) => r.code === decoy.rankCode) + 1;
-    const decoyColor = TINTS.find(([s]) => s === decoy.suitCode)[1];
+  function cardPage(key) {
+    const card = getCardById(settings[key]);
+    const choice = (kind, value, label, on, extra = '') =>
+      `<button type="button" class="${on ? 'on' : ''} ${extra}" data-${kind}="${value}" data-target="${key}">${label}</button>`;
+    const ranks = RANKS.map((r) => choice('rank', r.code, r.label, r.code === card.rankCode)).join('');
+    const suits = SUITS.map((s) =>
+      choice('suit', s.code, `${s.symbol}\uFE0E`, s.code === card.suitCode, s.code === 'H' || s.code === 'D' ? 'red' : '')
+    ).join('');
 
     return `
-      ${cardPicker(armed.id, 'armedCardId')}
-      ${group('Raccourci', [
-        `<div class="ms-row">${segmented(
-          'activeTrick',
-          [['passcode', 'Code'], ['airdrop', 'AirDrop'], ['call', 'Téléphone'], ['notes', 'Notes'], ['aces', 'As']],
-          settings.activeTrick
-        )}</div>`
-      ], settings.activeTrick === 'aces' ? 'Réf. A♠\uFE0E → A♣\uFE0E' : '')}
-      ${trickGroup()}
-      ${
-        usesCard()
-          ? group('Écran', [
-              row('Balance des blancs', segmented('cardBackColor', [['red', 'Chaude'], ['blue', 'Froide']], settings.cardBackColor)),
-              `<div class="ms-block">
-                 <div class="ms-block-head"><span>Zoom</span><span class="ms-value" data-out="cardScalePct">${settings.cardScalePct} %</span></div>
-                 <input class="ms-range" type="range" min="80" max="115" step="1" data-range="cardScalePct" value="${settings.cardScalePct}" />
-               </div>`,
-              row('Masquer l’aperçu', toggle('cardStartSide', settings.cardStartSide === 'back')),
-              row('Effets de mouvement', toggle('cardGravity', settings.cardGravity)),
-              row('Secouer pour actualiser', toggle('cardShakeChange', settings.cardShakeChange)),
-              ...(settings.cardShakeChange
-                ? [link('Police secondaire', 'decoy', `${decoyValue} pt <em style="background:${decoyColor}"></em>`)]
-                : [])
-            ])
-          : ''
-      }
-      ${group('Toucher', [
-        row('Toucher pour activer', toggle('motion', api.motionArmed())),
-        `<div class="ms-block">
-           <div class="ms-block-head"><span>Sensibilité</span></div>
-           <input class="ms-range" type="range" min="0.5" max="3.5" step="0.1" data-range="sensitivity" value="${(4 - settings.motionThreshold).toFixed(1)}" />
-         </div>`,
-        row('Stabilisation', toggle('motionStabilize', settings.motionStabilize)),
-        row('Pastille d’état', toggle('showArmDot', settings.showArmDot)),
-        row('Barre d’état personnalisée', toggle('forceCustomStatusBar', settings.forceCustomStatusBar)),
-        ...(['passcode', 'aces'].includes(settings.activeTrick) ? [] : [action('Aperçu', 'preview')])
-      ])}
+      <div class="ms-picked">
+        <img src="./cards/${card.id}.webp" alt="" />
+        <span>${card.label}</span>
+      </div>
+      ${group('Valeur', [`<div class="ms-grid">${ranks}</div>`])}
+      ${group('Couleur', [`<div class="ms-grid ms-suits">${suits}</div>`])}
     `;
   }
 
-  function subPage() {
-    if (page === 'decoy') return cardPicker(settings.decoyCardId, 'decoyCardId');
-    if (page === 'voice') {
-      return group(
+  function mainPage() {
+    const lines = MODES.map(
+      ([mode, name, hint, hasSettings]) => `
+        <div class="ms-mode">
+          <button type="button" class="ms-go" data-run="${mode}"><strong>${name}</strong><small>${hint}</small></button>
+          ${hasSettings ? `<button type="button" class="ms-info" data-page="${mode}" aria-label="Régler ${name}"><i>i</i></button>` : ''}
+        </div>`
+    );
+
+    return `
+      ${group('Lancer', lines, 'Touche une ligne pour lancer, ⓘ pour la régler.')}
+      ${group('', [link('Image', 'image', shortName(getCardById(settings.armedCardId)))], 'Pour Code, AirDrop, Appel et Notes.')}
+      ${group('', [link('Autres réglages', 'advanced')])}
+    `;
+  }
+
+  const torchHint = 'Un appui long sur la torche lance après ce délai, sans toucher la table.';
+
+  const pages = {
+    main: mainPage,
+    image: () => cardPage('armedCardId'),
+    decoy: () => cardPage('decoyCardId'),
+
+    passcode: () =>
+      group(
+        '',
+        [
+          row('Après le code', segmented('unlockMode', [['homescreen', 'Accueil'], ['card', 'Image']], settings.unlockMode)),
+          row('Chiffres', segmented('passcodeLength', [[4, '4'], [6, '6']], settings.passcodeLength)),
+          row('Code accepté au', segmented('unlockOnAttempt', [[1, '1er'], [2, '2e'], [3, '3e']], settings.unlockOnAttempt)),
+          `<label class="ms-row ms-link"><span>Fond d’accueil</span><span class="ms-value">${api.hasHomeImage() ? 'Photo' : 'Par défaut'}<i class="ms-chevron"></i></span><input type="file" accept="image/*" data-file="home" hidden /></label>`,
+          ...(api.hasHomeImage() ? [action('Rétablir le fond d’origine', 'clear-home')] : []),
+          action('Effacer le dernier code', 'reset-code')
+        ],
+        settings.lastEnteredCode ? `Dernier code : ${escapeHTML(settings.lastEnteredCode)}` : ''
+      ) + startButton('passcode'),
+
+    airdrop: () =>
+      group(
+        '',
+        [
+          row('Expéditeur', textInput('senderName', settings.senderName)),
+          row('Image reçue', segmented('airdropThumbMode', [['blur', 'Floue'], ['doc', 'Fichier'], ['card', 'Nette']], settings.airdropThumbMode)),
+          row('Écran en veille', toggle('aodStandby', settings.aodStandby)),
+          row('Délai avec la torche', select('backupDelaySec', DELAYS, settings.backupDelaySec))
+        ],
+        torchHint
+      ) + tryWithoutSensor('airdrop') + startButton('airdrop'),
+
+    call: () =>
+      group(
+        '',
+        [
+          row('Nom affiché', textInput('callerName', settings.callerName)),
+          row('Pour répondre', segmented('callAnswerStyle', [['slide', 'Glisser'], ['buttons', 'Toucher']], settings.callAnswerStyle)),
+          row('Écran en veille', toggle('aodStandby', settings.aodStandby)),
+          row('Délai avec la torche', select('callDelaySec', DELAYS, settings.callDelaySec)),
+          link('Phrase dite au téléphone', 'voice')
+        ],
+        torchHint
+      ) + tryWithoutSensor('call') + startButton('call'),
+
+    notes: () =>
+      group(
+        '',
+        [
+          row('La note est', segmented('noteStyle', [['retype', 'Réécrite'], ['strike', 'Barrée']], settings.noteStyle)),
+          row('Délai avec •••', select('noteDelaySec', [1, 2, 3, 5, 8], settings.noteDelaySec)),
+          link('Texte de la note', 'model')
+        ],
+        'Un appui sur ••• dans la note la change après ce délai, sans toucher la table.'
+      ) + tryWithoutSensor('notes') + startButton('notes'),
+
+    advanced: () =>
+      group(
+        'Image',
+        [
+          row('Dos', segmented('cardBackColor', [['red', 'Rouge'], ['blue', 'Bleu']], settings.cardBackColor)),
+          range('Taille', 'cardScalePct', [80, 115, 1], settings.cardScalePct, `<span class="ms-value" data-out="cardScalePct">${settings.cardScalePct} %</span>`),
+          row('Montrer le dos d’abord', toggle('cardStartSide', settings.cardStartSide === 'back')),
+          row('Glisse quand on incline', toggle('cardGravity', settings.cardGravity)),
+          row('Change quand on secoue', toggle('cardShakeChange', settings.cardShakeChange)),
+          ...(settings.cardShakeChange ? [link('Avant la secousse', 'decoy', shortName(getCardById(settings.decoyCardId)))] : [])
+        ],
+        'La secousse demande aussi « Glisse quand on incline ». Pour « As », seuls « Dos » et « Taille » comptent.'
+      ) +
+      group('Capteur', [
+        row('Capteur de tape actif', toggle('motion', api.motionArmed())),
+        range('Sensibilité', 'sensitivity', [0.5, 3.5, 0.1], (4 - settings.motionThreshold).toFixed(1)),
+        row('Seulement s’il est posé', toggle('motionStabilize', settings.motionStabilize)),
+        row('Point témoin', toggle('showArmDot', settings.showArmDot))
+      ]) +
+      group('Affichage', [row('Barre d’état dessinée', toggle('forceCustomStatusBar', settings.forceCustomStatusBar))]),
+
+    voice: () =>
+      group(
         '',
         [`<textarea class="ms-area" data-text="callLineTemplate" rows="4">${escapeHTML(settings.callLineTemplate)}</textarea>`],
-        '{card} est remplacé automatiquement.'
-      );
-    }
-    return group('', [`<textarea class="ms-area" data-text="noteText" rows="6">${escapeHTML(settings.noteText)}</textarea>`]);
-  }
+        '{card} est remplacé par le nom de l’image.'
+      ),
+
+    model: () => group('', [`<textarea class="ms-area" data-text="noteText" rows="6">${escapeHTML(settings.noteText)}</textarea>`])
+  };
 
   function paint() {
     if (!root) return;
     const scroller = root.querySelector('.ms-scroll');
     const top = scroller.scrollTop;
-    scroller.innerHTML = `
-      <h1 class="ms-title" data-peek>${TITLES[page]}<span class="ms-peek"></span></h1>
-      ${page === 'main' ? mainPage() : subPage()}
-    `;
+    scroller.innerHTML = `<h1 class="ms-title">${PAGES[page].title}</h1>${pages[page]()}`;
     scroller.scrollTop = top;
-    root.querySelector('.ms-confirm').hidden = page !== 'main';
   }
 
-  function goTo(next) {
+  function goTo(next, back = false) {
     page = next;
     const scroller = root.querySelector('.ms-scroll');
     paint();
     scroller.scrollTop = 0;
     scroller.animate(
-      [{ opacity: 0, transform: `translate3d(${next === 'main' ? -40 : 40}px, 0, 0)` }, { opacity: 1, transform: 'none' }],
+      [{ opacity: 0, transform: `translate3d(${back ? -40 : 40}px, 0, 0)` }, { opacity: 1, transform: 'none' }],
       { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
     );
   }
 
-  function setCard(key, rankIndex, suit) {
+  function setCard(key, rank, suit) {
     const current = getCardById(settings[key]);
-    const rank = rankIndex === null ? current.rankCode : RANKS[rankIndex].code;
-    const id = `${rank}${suit || current.suitCode}`;
+    const id = `${rank || current.rankCode}${suit || current.suitCode}`;
     if (id === settings[key]) return false;
     settings[key] = id;
     save();
@@ -231,63 +234,27 @@ export function createMenu(layer, api) {
     return true;
   }
 
-  // Direct touch on the 13-step "text size" track; updates in place while the finger moves
-  function bindSteps(e) {
-    const steps = e.target.closest('[data-steps]');
-    if (!steps) return;
-    const key = steps.dataset.steps;
-    const track = steps.querySelector('.ms-track');
-    const pick = (clientX) => {
-      const rect = track.getBoundingClientRect();
-      const index = Math.round(Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)) * 12);
-      if (!setCard(key, index, null)) return;
-      track.querySelector('b').style.left = `${(index / 12) * 100}%`;
-      root.querySelector(`[data-out="${key}"]`).textContent = `${index + 1} pt`;
-      root.querySelector(`[data-sample="${key}"]`).style.fontSize = `${11 + (index + 1) * 0.5}px`;
-      root.querySelector(`[data-ref="${key}"]`).textContent = cardRef(getCardById(settings[key]));
-    };
-    e.preventDefault();
-    steps.setPointerCapture(e.pointerId);
-    pick(e.clientX);
-    const move = (ev) => pick(ev.clientX);
-    const stop = () => {
-      steps.removeEventListener('pointermove', move);
-      steps.removeEventListener('pointerup', stop);
-      steps.removeEventListener('pointercancel', stop);
-    };
-    steps.addEventListener('pointermove', move);
-    steps.addEventListener('pointerup', stop);
-    steps.addEventListener('pointercancel', stop);
-  }
-
-  function showPeek(e) {
-    const title = e.target.closest('[data-peek]');
-    if (!title) return;
-    peekTimer = setTimeout(() => {
-      const id = page === 'decoy' ? settings.decoyCardId : settings.armedCardId;
-      const bubble = title.querySelector('.ms-peek');
-      bubble.textContent = `${getCardById(id).label} · dos ${settings.cardBackColor === 'blue' ? 'bleu' : 'rouge'}`;
-      bubble.classList.add('show');
-    }, 450);
-  }
-
-  function hidePeek() {
-    clearTimeout(peekTimer);
-    root?.querySelector('.ms-peek')?.classList.remove('show');
+  function selectMode(mode) {
+    settings.activeTrick = mode;
+    save();
+    api.cardsChanged();
   }
 
   function onClick(e) {
-    const el = e.target.closest('[data-act], [data-set], [data-toggle], [data-page], [data-tint]');
+    const el = e.target.closest('[data-run], [data-act], [data-set], [data-toggle], [data-page], [data-rank], [data-suit]');
     if (!el) return;
-    const { act, set, value, toggle: key, page: nextPage, tint, target } = el.dataset;
+    const { run, act, mode, set, value, toggle: key, page: nextPage, rank, suit, target } = el.dataset;
 
-    if (act === 'back') {
-      if (page !== 'main') goTo('main');
-      else close(() => api.onClose());
-    } else if (act === 'confirm') {
+    if (run) {
+      // Stay synchronous: iOS only grants motion access from the tap itself
+      selectMode(run);
       close();
       api.onConfirm();
+    } else if (act === 'back') {
+      if (page !== 'main') goTo(PAGES[page].parent, true);
+      else close(() => api.onClose());
     } else if (act === 'preview') {
+      selectMode(mode);
       close();
       api.onPreview();
     } else if (act === 'reset-code') {
@@ -298,8 +265,8 @@ export function createMenu(layer, api) {
       paint();
     } else if (nextPage) {
       goTo(nextPage);
-    } else if (tint) {
-      if (setCard(target, null, tint)) paint();
+    } else if (rank || suit) {
+      if (setCard(target, rank, suit)) paint();
     } else if (set) {
       settings[set] = Number.isNaN(Number(value)) ? value : Number(value);
       save();
@@ -358,7 +325,6 @@ export function createMenu(layer, api) {
     root.innerHTML = `
       <div class="ms-bar">
         <button type="button" class="ms-circle" data-act="back" aria-label="Retour">${ICON_CHEVRON_LEFT}</button>
-        <button type="button" class="ms-circle ms-confirm" data-act="confirm" aria-label="Terminé">${ICON_CHECK}</button>
       </div>
       <div class="ms-scroll"></div>
     `;
@@ -367,10 +333,6 @@ export function createMenu(layer, api) {
     root.addEventListener('click', onClick);
     root.addEventListener('input', onInput);
     root.addEventListener('change', onChange);
-    root.addEventListener('pointerdown', bindSteps);
-    root.addEventListener('pointerdown', showPeek);
-    root.addEventListener('pointerup', hidePeek);
-    root.addEventListener('pointercancel', hidePeek);
     root.animate(
       [{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'scale(1)' }],
       { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
@@ -379,7 +341,6 @@ export function createMenu(layer, api) {
 
   function close(then) {
     if (!root) return;
-    hidePeek();
     const leaving = root;
     root = null;
     leaving.style.pointerEvents = 'none';
