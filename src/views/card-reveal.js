@@ -2,6 +2,7 @@ import { renderCardBackHTML, renderCardFaceHTML } from '../core/cards.js';
 import { projectMomentum, runSpring } from '../core/motion.js';
 import { MotionTriggerEngine } from '../core/motion-trigger.js';
 import { isMultiTouch } from '../core/gesture.js';
+import { boxOf, fingerX, fingerY, viewH, viewW } from '../core/upright.js';
 
 const IS_IOS =
   /iPad|iPhone|iPod/.test(navigator.userAgent) ||
@@ -351,16 +352,16 @@ export function bindCardReveal({
     dragShell.setPointerCapture(pointerId);
     dragShell.style.willChange = 'transform';
 
-    const rect = dragShell.getBoundingClientRect();
-    grabOffsetY = e.clientY - (rect.top + rect.height / 2);
+    const rect = boxOf(dragShell);
+    grabOffsetY = fingerY(e) - (rect.top + rect.height / 2);
     dragOriginX = x;
     dragOriginY = y;
-    startClientX = e.clientX;
-    startClientY = e.clientY;
+    startClientX = fingerX(e);
+    startClientY = fingerY(e);
     vx = 0;
     vy = 0;
     samples.length = 0;
-    samples.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+    samples.push({ x: fingerX(e), y: fingerY(e), t: performance.now() });
 
     dragShell.classList.add('is-grabbed');
     scale = 1.02;
@@ -369,8 +370,8 @@ export function bindCardReveal({
 
   dragShell.addEventListener('pointermove', (e) => {
     if (!dragging || e.pointerId !== pointerId) return;
-    const dx = e.clientX - startClientX;
-    const dy = e.clientY - startClientY;
+    const dx = fingerX(e) - startClientX;
+    const dy = fingerY(e) - startClientY;
 
     if (!moved && Math.hypot(dx, dy) > 8) {
       moved = true;
@@ -385,7 +386,7 @@ export function bindCardReveal({
     applyTransform();
 
     const now = performance.now();
-    samples.push({ x: e.clientX, y: e.clientY, t: now });
+    samples.push({ x: fingerX(e), y: fingerY(e), t: now });
     while (samples.length > 6) samples.shift();
   });
 
@@ -439,8 +440,8 @@ export function bindCardReveal({
 
     if (pastEdge) {
       pulledOut = true;
-      const vw = window.innerWidth || 375;
-      const vh = window.innerHeight || 812;
+      const vw = viewW() || 375;
+      const vh = viewH() || 812;
       const exitDist = Math.hypot(vw, vh) * 0.95;
 
       const dirX = Math.abs(projX) + Math.abs(projY) > 10 ? projX : x;

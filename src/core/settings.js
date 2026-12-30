@@ -2,7 +2,7 @@ const STORAGE_KEY = 'void_magic_settings_v5';
 const HOME_IMG_KEY = 'void_custom_homescreen_v1';
 
 export const DEFAULT_SETTINGS = {
-  rev: 2,
+  rev: 3,
   activeTrick: 'passcode', // 'airdrop' | 'passcode' | 'call' | 'notes'
   armedCardId: 'KH', // Roi de Cœur par défaut pour tous les tours
   showArmDot: false,
@@ -38,7 +38,7 @@ export const DEFAULT_SETTINGS = {
   callLineTemplate: 'Ne cherche plus… ta carte, c’est {card}.',
 
   // Tour #2 — La Note qui se Corrige
-  noteText: 'Prédiction pour ce soir : je parie sur le Roi de Cœur.',
+  noteText: 'Prédiction pour ce soir\nJe parie sur le Roi de Cœur.',
   noteStyle: 'retype', // 'retype' | 'strike'
   noteDelaySec: 3,
   noteStampAt: 0, // time shown next to the magic note
@@ -56,6 +56,10 @@ export function loadSettings() {
     const saved = JSON.parse(raw);
     // Before rev 2 the shake trick was on without being asked for: the chosen card seemed ignored
     if (!saved.rev) saved.cardShakeChange = false;
+    // Rev 3: the note is written as Notes shows it, a title then the sentence
+    if ((saved.rev || 0) < 3 && typeof saved.noteText === 'string') {
+      saved.noteText = saved.noteText.replace(/^(Prédiction pour ce soir) : je (parie sur [^\n]*)$/, '$1\nJe $2');
+    }
     return { ...DEFAULT_SETTINGS, ...saved, rev: DEFAULT_SETTINGS.rev };
   } catch {
     return { ...DEFAULT_SETTINGS };

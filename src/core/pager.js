@@ -4,6 +4,7 @@
  */
 import { isMultiTouch } from './gesture.js';
 import { rubberband, runSpring } from './motion.js';
+import { fingerX, fingerY } from './upright.js';
 
 const SLOP = 8;
 const FLICK = 320; // px per second: faster than this turns the page whatever the distance
@@ -39,14 +40,14 @@ export function bindPager(screen, { page, onPage }) {
     pointer = e.pointerId;
     swiped = false;
     dragging = false;
-    start = { x: e.clientX, y: e.clientY, at: x };
-    samples = [{ x: e.clientX, t: e.timeStamp }];
+    start = { x: fingerX(e), y: fingerY(e), at: x };
+    samples = [{ x: start.x, t: e.timeStamp }];
   };
 
   const move = (e) => {
     if (e.pointerId !== pointer) return;
-    const dx = e.clientX - start.x;
-    const dy = e.clientY - start.y;
+    const dx = fingerX(e) - start.x;
+    const dy = fingerY(e) - start.y;
     if (!dragging) {
       if (Math.abs(dx) < SLOP && Math.abs(dy) < SLOP) return;
       if (Math.abs(dy) > Math.abs(dx)) {
@@ -58,7 +59,7 @@ export function bindPager(screen, { page, onPage }) {
       screen.classList.add('paging'); // a slide is not a press: no icon stays darkened
       screen.setPointerCapture?.(pointer);
     }
-    samples.push({ x: e.clientX, t: e.timeStamp });
+    samples.push({ x: fingerX(e), t: e.timeStamp });
     while (samples.length > 5) samples.shift();
     const min = -last * width();
     let next = start.at + dx;

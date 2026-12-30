@@ -3,15 +3,20 @@ import {
   ICON_CHECKLIST,
   ICON_CHEVRON_LEFT,
   ICON_COMPOSE,
+  ICON_CALENDAR,
+  ICON_CLOSE,
   ICON_ELLIPSIS,
+  ICON_GALLERY,
   ICON_LOCK,
   ICON_MARKUP,
   ICON_MIC,
   ICON_PAPERCLIP,
   ICON_SEARCH,
+  ICON_SORT,
   ICON_SHARE,
   ICON_UNDO
 } from '../core/icons.js';
+import { noteHTML } from '../core/notetext.js';
 
 const CARD_MENTION_RE =
   /(?<![\p{L}\d])(?:(?:le|la|l['’])\s*)?(?:as|asse|roi|dame|reine|valet|10|dix|[2-9]|deux|trois|quatre|cinq|six|sept|huit|neuf)\s+(?:de|d['’])\s*(?:cœur|coeur|chœur|choeur|carreau|carreaux|pique|trèfle|trefle|trèfles)/giu;
@@ -90,6 +95,89 @@ function noteRow({ id, title, date, snippet, locked }) {
   `;
 }
 
+// "Actions de dossier", with the entries named in Apple's guide
+function folderMenu() {
+  const item = (icon, label) => `<button type="button">${icon}<span>${label}</span></button>`;
+  return `
+    <div class="notes-menu" id="notesFolderMenu" hidden>
+      ${item(ICON_GALLERY, 'Afficher sous forme de galerie')}
+      ${item(ICON_SORT, 'Trier par')}
+      ${item(ICON_CALENDAR, 'Grouper par date')}
+      ${item(ICON_PAPERCLIP, 'Afficher les pièces jointes')}
+    </div>
+  `;
+}
+
+const plain = (text) =>
+  String(text || '')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase();
+
+/** Live filtering, as typing in the search field does. */
+export function bindNotesSearch(root, liveNoteText) {
+  const screen = root.querySelector('.notes-screen');
+  const input = root.querySelector('#notesQuery');
+  const none = root.querySelector('#notesNone');
+  if (!screen || !input) return;
+
+  const rows = [...root.querySelectorAll('.note-row')].map((row) => {
+    const note = FILLER_NOTES.find((n) => n.id === row.dataset.note);
+    const body = row.dataset.note === 'magic' ? liveNoteText : note?.body;
+    return { row, text: plain(`${row.querySelector('.note-row-title').textContent} ${note?.snippet || ''} ${body || ''}`) };
+  });
+
+  const filter = () => {
+    const query = plain(input.value.trim());
+    screen.classList.toggle('has-query', query !== '');
+    rows.forEach(({ row, text }) => (row.hidden = query !== '' && !text.includes(query)));
+    let found = false;
+    root.querySelectorAll('.notes-group').forEach((group) => {
+      const any = Boolean(group.querySelector('.note-row:not([hidden])'));
+      group.hidden = !any;
+      group.previousElementSibling.hidden = !any;
+      found ||= any;
+    });
+    none.hidden = found;
+  };
+
+  const open = () => screen.classList.add('is-searching');
+  // The whole field answers, the microphone included (the page never listens)
+  root.querySelector('#notesSearch').addEventListener('click', () => {
+    open();
+    input.focus({ preventScroll: true });
+  });
+  input.addEventListener('focus', open);
+  input.addEventListener('input', filter);
+  root.querySelector('#notesSearchClose').addEventListener('click', () => {
+    input.value = '';
+    filter();
+    input.blur();
+    screen.classList.remove('is-searching');
+  });
+}
+
+export function bindFolderMenu(root) {
+  const screen = root.querySelector('.notes-screen');
+  const menu = root.querySelector('#notesFolderMenu');
+  const button = root.querySelector('#notesMenu');
+  if (!screen || !menu || !button) return;
+  button.addEventListener('click', () => {
+    menu.hidden = !menu.hidden;
+    if (menu.hidden) return;
+    menu.animate(
+      [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'scale(1)' }],
+      { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+  });
+  screen.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#notesFolderMenu, #notesMenu')) menu.hidden = true;
+  });
+  menu.addEventListener('click', (e) => {
+    if (e.target.closest('button')) menu.hidden = true;
+  });
+}
+
 export function renderNotesListView({ statusBarHTML, liveNoteText, noteTime }) {
   const preview = splitNotePreview(liveNoteText);
   const sections = [
@@ -112,6 +200,7 @@ export function renderNotesListView({ statusBarHTML, liveNoteText, noteTime }) {
       <div class="notes-scroll">
         <h1 class="notes-title">Notes</h1>
         <div class="notes-count">248 notes</div>
+        <div class="notes-none" id="notesNone" hidden>Aucun résultat</div>
         ${sections
           .map(
             ([name, rows]) => `
@@ -122,12 +211,14 @@ export function renderNotesListView({ statusBarHTML, liveNoteText, noteTime }) {
       </div>
 
       <div class="notes-bottom-bar">
-        <div class="notes-search">
-          <span class="notes-search-left">${ICON_SEARCH}<span>Recherche</span></span>
+        <div class="notes-search" id="notesSearch">
+          <span class="notes-search-left">${ICON_SEARCH}<input id="notesQuery" type="text" inputmode="search" enterkeyhint="search" placeholder="Recherche" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Recherche"></span>
           <span class="notes-search-mic">${ICON_MIC}</span>
         </div>
         <button class="notes-pill-btn notes-compose-btn" id="notesNew" type="button" aria-label="Nouvelle note">${ICON_COMPOSE}</button>
+        <button class="notes-pill-btn notes-compose-btn notes-search-close" id="notesSearchClose" type="button" aria-label="Fermer la recherche">${ICON_CLOSE}</button>
       </div>
+      ${folderMenu()}
     </div>
   `;
 }
@@ -161,7 +252,7 @@ export function renderNoteEditorView({ statusBarHTML, text }) {
         spellcheck="false"
         autocorrect="off"
         autocapitalize="sentences"
-      >${escapeHTML(text)}</div>
+      >${noteHTML(text)}</div>
 
       <div class="notes-editor-bottom">
         <div class="notes-glass-capsule notes-tools-capsule">

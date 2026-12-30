@@ -1,3 +1,4 @@
+import { fingerY, viewH } from './upright.js';
 /**
  * Two-finger hold in the upper half of the screen: the only way into the settings menu.
  * A spectator will not trigger it by accident, unlike a one-finger long press.
@@ -30,7 +31,7 @@ export function bindTwoFingerHold({ onHold, canOpen, holdMs = 900 }) {
       multiTouch = true;
       clearTimeout(releaseTimer);
       const pair = [e.touches[0], e.touches[1]];
-      if (!canOpen() || pair.some((p) => p.clientY > window.innerHeight * 0.55)) return;
+      if (!canOpen() || pair.some((p) => fingerY(p) > viewH() * 0.55)) return;
       if (e.cancelable) e.preventDefault(); // no pinch, no text selection
       origin = pair.map((p) => ({ x: p.clientX, y: p.clientY }));
       cancel();

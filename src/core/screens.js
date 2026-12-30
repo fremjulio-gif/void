@@ -4,6 +4,7 @@
  */
 import { prefersReducedMotion } from './motion.js';
 import { spring } from './springs.js';
+import { viewH, viewW } from './upright.js';
 
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 
@@ -11,8 +12,8 @@ const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)';
 const OLD_ON_TOP = new Set(['pop', 'close-to-icon', 'swipe-home']);
 
 function iconTransform(rect) {
-  const sx = rect.width / window.innerWidth;
-  const sy = rect.height / window.innerHeight;
+  const sx = rect.width / viewW();
+  const sy = rect.height / viewH();
   return `translate3d(${rect.left}px, ${rect.top}px, 0) scale(${sx}, ${sy})`;
 }
 
@@ -115,7 +116,7 @@ function frames(type, { rect, fromY = 0, from, radius }) {
         prev: [
           { transform: from || full, borderRadius: radius || '0px' },
           {
-            transform: `translate3d(${window.innerWidth * 0.38}px, ${window.innerHeight * 0.3}px, 0) scale(0.24)`,
+            transform: `translate3d(${viewW() * 0.38}px, ${viewH() * 0.3}px, 0) scale(0.24)`,
             borderRadius: '60px'
           }
         ],

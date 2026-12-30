@@ -1,3 +1,4 @@
+import { fingerY } from './upright.js';
 /**
  * Lightweight Apple Fluid Interfaces motion primitives:
  * - Momentum projection (WWDC 2018 exponential decay)
@@ -92,21 +93,21 @@ export function attachSheetDrag(handleEl, sheetEl, { onDismiss }) {
   handleEl.addEventListener('pointerdown', (e) => {
     if (cancelSpring) cancelSpring();
     dragging = true;
-    startY = e.clientY - currentY;
+    startY = fingerY(e) - currentY;
     samples.length = 0;
-    samples.push({ y: e.clientY, t: performance.now() });
+    samples.push({ y: fingerY(e), t: performance.now() });
     handleEl.setPointerCapture(e.pointerId);
   });
 
   handleEl.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    const rawDelta = e.clientY - startY;
+    const rawDelta = fingerY(e) - startY;
     const dim = sheetEl.offsetHeight || 400;
     const y = rawDelta < 0 ? rubberband(rawDelta, dim, 0.35) : rawDelta;
     setOffset(y);
 
     const now = performance.now();
-    samples.push({ y: e.clientY, t: now });
+    samples.push({ y: fingerY(e), t: now });
     while (samples.length > 5) samples.shift();
   });
 

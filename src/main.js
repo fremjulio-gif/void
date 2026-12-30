@@ -18,7 +18,7 @@ import {
 } from './core/audio.js';
 import { PowerLifecycle } from './core/power.js';
 import { loadCachedWeather, refreshNantesWeather } from './core/weather.js';
-import { ICON_FACEID_LOCK } from './core/icons.js';
+import { ICON_FACEID_LOCK, statusIcons } from './core/icons.js';
 import { MotionTriggerEngine } from './core/motion-trigger.js';
 import { prefersReducedMotion, projectMomentum, rubberband, runSpring } from './core/motion.js';
 import { drawLockClock } from './core/lockclock.js';
@@ -28,10 +28,12 @@ import { bindHomeBar } from './core/home-bar.js';
 import { enterCall, enterKeypad, enterLock, enterSheet, flyInHome, pressKey } from './core/choreography.js';
 import { installSpringVariables } from './core/springs.js';
 import { formatFrDate, renderLockView } from './views/lock.js';
-import { renderPasscodeView } from './views/passcode.js';
+import { emergencyHTML, renderPasscodeView } from './views/passcode.js';
 import { PIECES, calendarHTML, renderHomeView, weatherHTML } from './views/home.js';
 import { bindPager } from './core/pager.js';
 import { loadSounds } from './core/sounds.js';
+import { boxOf, fingerY, fitScreen, sideways, turnAngle } from './core/upright.js';
+import { noteHTML, placeCaret, readNote, tidyNote } from './core/notetext.js';
 import { airdropCardHTML } from './views/airdrop.js';
 import { bindCallExtras, bindSlideToAnswer, formatCallTimer, renderCallView } from './views/call.js';
 import {
@@ -39,7 +41,9 @@ import {
   escapeHTML,
   findLastCardMention,
   renderNoteEditorView,
-  renderNotesListView
+  renderNotesListView,
+  bindFolderMenu,
+  bindNotesSearch
 } from './views/notes.js';
 import { bindCardReveal, renderCardRevealStage } from './views/card-reveal.js';
 import { createMenu } from './views/menu.js';
@@ -139,31 +143,40 @@ function safeAreaTop() {
 // With the black status bar the page is one status bar shorter than the phone and starts
 // under it. The height gap alone tells: the iPhone can still report a top safe area there.
 function fitStandaloneScreen() {
-  if (!isStandalonePWA() || document.activeElement?.matches?.('input, textarea')) return;
-  const root = document.documentElement;
-  const gap = window.screen.height - window.innerHeight;
-  const outside = gap >= 20 && gap <= 70;
-  root.classList.toggle('status-outside', outside);
-  root.style.setProperty('--status-out', outside ? `${gap}px` : '0px');
-  root.style.setProperty('--screen-h', `${window.screen.height}px`);
+  if (!isStandalonePWA()) return;
+  const angle = sideways();
+  const turning = angle !== turnAngle();
+  // An open keyboard changes the height: do not mistake it for a status bar
+  if (!turning && document.activeElement?.matches?.('input, textarea')) return;
+  // iOS would open the keyboard across our upright page
+  if (turning) document.activeElement?.blur?.();
+  fitScreen(angle);
+  drawTurnedBar();
 }
 
-function statusBarHTML() {
-  if (!fakeChrome()) return '';
+/** iOS hides its status bar sideways: VOID shows its own where the real one was. */
+function drawTurnedBar() {
+  let bar = $('turnedBar');
+  if (!bar) {
+    if (!turnAngle()) return;
+    bar = document.createElement('div');
+    bar.id = 'turnedBar';
+    bar.className = 'turned-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+  }
+  bar.innerHTML = turnAngle() ? statusBarMarkup() : '';
+}
+
+const statusBarHTML = () => (fakeChrome() ? statusBarMarkup() : '');
+
+function statusBarMarkup() {
   // Like iOS: the carrier on the lock screens, the time everywhere else
   const onLock = ['lock', 'passcode', 'call'].includes(state.screen);
   return `
     <div class="status-bar">
-      <span>${onLock ? escapeHTML(settings.carrier) : formatClock()}</span>
-      <div class="status-right">
-        <span class="signal-bars"><i></i><i></i><i></i><i></i></span>
-        <svg class="wifi-icon" viewBox="0 0 16 12" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round">
-          <path d="M1.5 4.2C5.2 0.8 10.8 0.8 14.5 4.2"/>
-          <path d="M4.1 6.9C6.4 4.8 9.6 4.8 11.9 6.9"/>
-          <circle cx="8" cy="9.8" r="1.2" fill="white" stroke="none"/>
-        </svg>
-        <span class="battery-pill">${settings.battery}</span>
-      </div>
+      <span class="status-left">${onLock ? escapeHTML(settings.carrier) : formatClock()}</span>
+      ${statusIcons(Number(settings.battery) || 0, onLock && state.screen !== 'call')}
     </div>
   `;
 }
@@ -174,6 +187,7 @@ function updateArmDot() {
 
 /** The big clock and date change exactly when the real status bar does. */
 function refreshClock() {
+  drawTurnedBar();
   drawLockClock($('liveClock'), formatClock());
   const date = $('lockDate');
   if (date) date.textContent = formatFrDate();
@@ -474,9 +488,9 @@ function bindSwipeToUnlock(lockEl) {
     if (state.airdropVisible || state.aodDimmed || e.target.closest('button')) return;
     cancelSpring?.();
     dragging = true;
-    startY = e.clientY - dy;
+    startY = fingerY(e) - dy;
     samples.length = 0;
-    samples.push({ y: e.clientY, t: performance.now() });
+    samples.push({ y: fingerY(e), t: performance.now() });
     lockEl.setPointerCapture(e.pointerId);
   });
 
@@ -487,10 +501,10 @@ function bindSwipeToUnlock(lockEl) {
       rest();
       return;
     }
-    const raw = e.clientY - startY;
+    const raw = fingerY(e) - startY;
     if (Math.abs(raw) < 8 && dy === 0) return;
     apply(raw > 0 ? rubberband(raw, 400, 0.28) : raw);
-    samples.push({ y: e.clientY, t: performance.now() });
+    samples.push({ y: fingerY(e), t: performance.now() });
     while (samples.length > 5) samples.shift();
   });
 
@@ -662,6 +676,32 @@ function bindPasscode(root) {
       go('lock', 'drop-down');
     }
   });
+
+  $('passcodeUrgence').addEventListener('click', () => openEmergency(root));
+}
+
+/** "Urgence" opens a dialer, as on the phone. No call is ever placed. */
+function openEmergency(root) {
+  const screen = root.querySelector('.passcode-screen');
+  if (!screen || screen.querySelector('.sos')) return;
+  screen.insertAdjacentHTML('beforeend', emergencyHTML());
+  const sos = screen.lastElementChild;
+  const number = sos.querySelector('.sos-number');
+  sos.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' });
+  sos.querySelectorAll('[data-sos]').forEach((key) =>
+    key.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      number.textContent = (number.textContent + key.dataset.sos).slice(-14);
+      playDialTone(key.dataset.sos);
+    })
+  );
+  sos.querySelector('#sosCancel').addEventListener('click', () => {
+    sos.style.pointerEvents = 'none';
+    sos
+      .animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(() => sos.remove())
+      .catch(() => sos.remove());
+  });
 }
 
 // ---------------------------------------------------------------- Home screen & card
@@ -676,7 +716,7 @@ function bindHome(root) {
 
   $('homeNotesIcon')?.addEventListener('click', (e) => {
     unlockAudio();
-    const r = e.currentTarget.getBoundingClientRect();
+    const r = boxOf(e.currentTarget);
     state.notesOrigin = { left: r.left, top: r.top, width: r.width, height: r.height };
     state.noteCorrecting = false;
     state.noteCorrected = false;
@@ -901,32 +941,13 @@ function scheduleNoteCorrection(delayMs) {
   );
 }
 
-function restoreCaret(el, position) {
-  const selection = window.getSelection();
-  if (!selection) return;
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  let remaining = position;
-  let node;
-  while ((node = walker.nextNode())) {
-    if (remaining <= node.length) {
-      const range = document.createRange();
-      range.setStart(node, Math.max(0, remaining));
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return;
-    }
-    remaining -= node.length;
-  }
-}
-
 function triggerNoteCorrection() {
   if (state.noteCorrecting || state.noteCorrected || state.openNoteId !== 'magic') return;
   const field = $('noteEditorField');
   if (!field) return;
   motionTrigger.stop();
 
-  const text = field.innerText || state.liveNoteText;
+  const text = readNote(field) || state.liveNoteText;
   const mention = findLastCardMention(text);
   const replacement = cardWithArticle(state.armedCard);
   const before = text.slice(0, mention ? mention.start : text.length);
@@ -939,8 +960,13 @@ function triggerNoteCorrection() {
   if (settings.noteStyle === 'strike') {
     playKeyClick();
     const struck = mention ? `<strike>${escapeHTML(toDelete)}</strike> ` : ' ';
-    field.innerHTML = `${escapeHTML(before)}${struck}<span class="note-autocorrect">${escapeHTML(replacement)}</span>${escapeHTML(after)}`;
-    state.liveNoteText = field.innerText;
+    const at = mention ? mention.start : text.length;
+    field.innerHTML = noteHTML(text, {
+      from: at,
+      to: mention ? mention.end : at,
+      html: `${struck}<span class="note-autocorrect">${escapeHTML(replacement)}</span>`
+    });
+    state.liveNoteText = readNote(field);
     state.noteCorrecting = false;
     state.noteCorrected = true;
     return;
@@ -954,8 +980,8 @@ function triggerNoteCorrection() {
   const type = () => {
     if (!field.isConnected || !state.noteCorrecting) return;
     typed += 1;
-    field.textContent = `${before}${replacement.slice(0, typed)}${after}`;
-    if (editing) restoreCaret(field, before.length + typed);
+    field.innerHTML = noteHTML(`${before}${replacement.slice(0, typed)}${after}`);
+    if (editing) placeCaret(field, before.length + typed);
     if (typed % 2 === 1) playKeyClick();
     if (typed < replacement.length) return later(type, 48 + Math.random() * 60);
     state.liveNoteText = `${before}${replacement}${after}`;
@@ -967,8 +993,8 @@ function triggerNoteCorrection() {
     if (!field.isConnected || !state.noteCorrecting) return;
     if (remaining === 0) return later(type, 160);
     remaining -= 1;
-    field.textContent = `${before}${toDelete.slice(0, remaining)}${after}`;
-    if (editing) restoreCaret(field, before.length + remaining);
+    field.innerHTML = noteHTML(`${before}${toDelete.slice(0, remaining)}${after}`);
+    if (editing) placeCaret(field, before.length + remaining);
     if (remaining % 2 === 0) playDeleteClick();
     later(erase, 42);
   };
@@ -984,6 +1010,8 @@ function openNote(id) {
 }
 
 function bindNotesList(root) {
+  bindNotesSearch(root, state.liveNoteText);
+  bindFolderMenu(root);
   $('notesBack').addEventListener('click', () => {
     const origin = state.notesOrigin;
     state.notesOrigin = null;
@@ -1026,9 +1054,11 @@ function bindNoteEditor() {
   field.addEventListener('focus', () => done.classList.remove('hidden'));
   field.addEventListener('blur', () => done.classList.add('hidden'));
   field.addEventListener('input', () => {
-    setNoteText(field.innerText);
+    tidyNote(field);
+    const text = readNote(field);
+    setNoteText(text);
     state.noteCorrected = false;
-    syncNoteButtons(field.innerText);
+    syncNoteButtons(text);
   });
   done.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -1042,14 +1072,14 @@ function bindNoteEditor() {
   $('noteUndoBtn').addEventListener('click', () => {
     stopCorrection();
     if (state.openNoteId === 'magic') state.liveNoteText = settings.noteText;
-    field.textContent = currentNoteText();
-    syncNoteButtons(field.textContent);
+    field.innerHTML = noteHTML(currentNoteText());
+    syncNoteButtons(readNote(field));
   });
   $('noteEditorNew').addEventListener('click', () => {
     stopCorrection();
     state.openNoteId = 'new';
     state.draftNote = '';
-    field.textContent = '';
+    field.innerHTML = noteHTML('');
     syncNoteButtons('');
     field.focus({ preventScroll: true });
   });
@@ -1208,6 +1238,8 @@ function updateWeather() {
 installSpringVariables();
 fitStandaloneScreen();
 window.addEventListener('resize', fitStandaloneScreen);
+// iOS announces the turn before the page has its new size: look again once it has
+window.addEventListener('orientationchange', () => setTimeout(fitStandaloneScreen, 350));
 preloadActiveAssets();
 loadSounds();
 updateWeather();

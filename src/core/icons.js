@@ -42,39 +42,45 @@ export const ICON_PHONE_UP = `<svg width="32" height="32" viewBox="0 0 32 32" fi
   <path d="M9.6 4.7c-.6-.7-1.6-.9-2.4-.5L4.7 5.5c-1.1.6-1.7 1.8-1.4 3 1.8 8.3 8.4 14.9 16.7 16.7 1.2.3 2.4-.3 3-1.4l1.3-2.5c.4-.8.2-1.8-.5-2.4l-3.4-2.8c-.7-.6-1.8-.6-2.5.1l-1.4 1.3a.9.9 0 0 1-1.1.1c-2.5-1.5-4.5-3.5-6-6a.9.9 0 0 1 .1-1.1l1.3-1.4c.7-.7.7-1.8.1-2.5L9.6 4.7z" transform="translate(1 1) rotate(13 15 15)"/>
 </svg>`;
 
-export const ICON_PHONE_DOWN = `<svg width="34" height="34" viewBox="0 0 34 34" fill="currentColor" aria-hidden="true">
-  <path d="M17 12.2c-4.2 0-8.1 1.1-11.2 3-.8.5-1.2 1.5-1 2.4l.7 2.6c.3 1.1 1.4 1.7 2.5 1.3l3.1-1.2c.8-.3 1.3-1.1 1.2-2l-.1-1.7c0-.4.3-.8.7-.9 2.7-.7 5.5-.7 8.2 0 .4.1.7.5.7.9l-.1 1.7c-.1.9.4 1.7 1.2 2l3.1 1.2c1.1.4 2.2-.2 2.5-1.3l.7-2.6c.2-.9-.2-1.9-1-2.4-3.1-1.9-7-3-11.2-3z"/>
+export const ICON_PHONE_DOWN = `<svg width="30" height="11.5" viewBox="0 0 30 11.5" fill="currentColor" aria-hidden="true">
+  <path d="M15 0C23.6 0 30 3.1 30 7.6c0 2.4-.9 3.9-2.6 3.7l-4.9-.8c-1.4-.3-1.9-1.1-1.8-2.6l.1-2.2C19 5.1 17 4.8 15 4.8s-4 .3-5.8.9l.1 2.2c.1 1.5-.4 2.3-1.8 2.6l-4.9.8C.9 11.5 0 10 0 7.6 0 3.1 6.4 0 15 0z"/>
 </svg>`;
 
-export const ICON_SPEAKER = `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M12.5 5.5L7.5 9.8H4.2a1 1 0 0 0-1 1v4.4a1 1 0 0 0 1 1h3.3l5 4.3a.7.7 0 0 0 1.2-.5V6a.7.7 0 0 0-1.2-.5z" fill="currentColor"/>
-  <path d="M17.2 9.4a5 5 0 0 1 0 7.2"/>
-  <path d="M20 6.8a8.8 8.8 0 0 1 0 12.4"/>
+export const ICON_SPEAKER = `<svg width="35" height="26" viewBox="0 0 35 26" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true">
+  <path d="M1.8 8H6l7-6.2c.8-.7 2-.1 2 1v20.4c0 1.1-1.2 1.7-2 1L6 18H1.8C.8 18 0 17.2 0 16.2V9.8C0 8.8.8 8 1.8 8z" fill="currentColor" stroke="none"/>
+  <path d="M19.2 9.2a5.6 5.6 0 0 1 0 7.6M23.4 5.6a11 11 0 0 1 0 14.8M27.8 2.2a16.4 16.4 0 0 1 0 21.6" stroke-width="2"/>
 </svg>`;
 
-export const ICON_MIC_MUTE = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-  <path d="M15 9.3V5a3 3 0 0 0-5.4-1.8"/>
-  <path d="M9 9v3a3 3 0 0 0 4.9 2.3"/>
-  <path d="M18 11a6 6 0 0 1-1 3.3"/>
-  <path d="M6 11a6 6 0 0 0 8.5 5.4"/>
-  <line x1="12" y1="17" x2="12" y2="21"/>
-  <line x1="9" y1="21" x2="15" y2="21"/>
-  <line x1="4" y1="4" x2="20" y2="20"/>
+export const ICON_MIC_MUTE = `<svg width="22" height="27" viewBox="0 0 22 27" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+  <defs><mask id="micSlash" maskUnits="userSpaceOnUse" x="0" y="0" width="22" height="27"><rect width="22" height="27" fill="#fff" stroke="none"/><path d="M2 0.5 21.5 22" stroke="#000" stroke-width="3"/></mask></defs>
+  <g mask="url(#micSlash)">
+    <rect x="7" y="0.5" width="8" height="16" rx="4" fill="currentColor" stroke="none"/>
+    <path d="M3 10.5V13a8 8 0 0 0 16 0v-2.5M11 21v4.5M6.5 25.8h9"/>
+  </g>
+  <path d="M1 2 20.5 23.5"/>
 </svg>`;
 
-export const ICON_KEYPAD = `<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-  <circle cx="6" cy="5.5" r="1.9"/><circle cx="12" cy="5.5" r="1.9"/><circle cx="18" cy="5.5" r="1.9"/>
-  <circle cx="6" cy="11.5" r="1.9"/><circle cx="12" cy="11.5" r="1.9"/><circle cx="18" cy="11.5" r="1.9"/>
-  <circle cx="6" cy="17.5" r="1.9"/><circle cx="12" cy="17.5" r="1.9"/><circle cx="18" cy="17.5" r="1.9"/>
+export const ICON_KEYPAD = `<svg width="26" height="25.2" viewBox="0 0 26 25.2" fill="currentColor" aria-hidden="true">
+  ${[3.4, 12.6, 21.8].map((y) => [3.4, 13, 22.6].map((x) => `<circle cx="${x}" cy="${y}" r="3.4"/>`).join('')).join('')}
 </svg>`;
 
-export const ICON_PLUS = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+export const ICON_MORE = `<svg width="25" height="5.5" viewBox="0 0 25 5.5" fill="currentColor" aria-hidden="true">
+  <circle cx="2.75" cy="2.75" r="2.75"/><circle cx="12.5" cy="2.75" r="2.75"/><circle cx="22.25" cy="2.75" r="2.75"/>
 </svg>`;
 
-export const ICON_VIDEO = `<svg width="26" height="24" viewBox="0 0 26 24" fill="currentColor" aria-hidden="true">
-  <rect x="2" y="6" width="14.5" height="12" rx="3"/>
-  <path d="M18.2 10.2l5.2-3a.9.9 0 0 1 1.4.8v8a.9.9 0 0 1-1.4.8l-5.2-3v-3.6z"/>
+// Greyed out with a question mark for a number that cannot be video called
+export const ICON_VIDEO_UNKNOWN = `<svg width="31" height="21" viewBox="0 0 31 21" fill="currentColor" aria-hidden="true">
+  <defs><mask id="videoAsk" maskUnits="userSpaceOnUse" x="0" y="0" width="31" height="21"><rect width="31" height="21" fill="#fff"/><text x="11" y="15.6" text-anchor="middle" font-family="-apple-system, system-ui" font-size="15" font-weight="700" fill="#000">?</text></mask></defs>
+  <g mask="url(#videoAsk)"><rect width="22" height="21" rx="5"/><path d="M23.5 7 29 2.9c.8-.6 2-.1 2 .9v13.4c0 1-1.2 1.5-2 .9L23.5 14z"/></g>
+</svg>`;
+
+export const ICON_PERSON_ADD = `<svg width="24" height="22" viewBox="0 0 24 22" fill="currentColor" aria-hidden="true">
+  <circle cx="9" cy="5.6" r="4.6"/><path d="M.8 20.4C1 15.2 4.5 12 9 12s8 3.2 8.2 8.4c0 .6-.4 1-1 1H1.8c-.6 0-1-.4-1-1z"/>
+  <path d="M19.5 6v7M16 9.5h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+</svg>`;
+
+export const ICON_HOLD = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+  <circle cx="11" cy="11" r="9.8"/><path d="M8.6 7.6v6.8M13.4 7.6v6.8"/>
 </svg>`;
 
 export const ICON_CONTACTS = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
@@ -161,4 +167,41 @@ export const ICON_PERSON = `<svg width="13" height="13" viewBox="0 0 24 24" fill
 
 export const ICON_CHECK = `<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
   <polyline points="4 10.5 8.2 14.6 16 5.6"/>
+</svg>`;
+
+// Right side of the status bar, traced on the real capture: signal, wifi, battery, and on
+// the lock screen the little handle under them
+export const statusIcons = (battery, handle) => {
+  const level = Math.max(0, Math.min(100, battery));
+  const bars = [6.4, 8.4, 10.7, 13]
+    .map((h, i) => `<rect x="${i * 5.35}" y="${13 - h}" width="3.35" height="${h}" rx="1.6"/>`)
+    .join('');
+  return `<svg class="status-icons" width="76" height="21" viewBox="0 0 76 21" fill="#fff" aria-hidden="true">
+    ${bars}
+    <g fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round">
+      <path d="M26 4.7a10.6 10.6 0 0 1 14.6 0" opacity="0.3"/>
+      <path d="M29 8.7a6.4 6.4 0 0 1 8.6 0"/>
+    </g>
+    <path d="m33.3 13.4-2.3-2.5a3.4 3.4 0 0 1 4.6 0z" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+    <defs><clipPath id="battery"><rect x="48.3" width="23.7" height="13.6" rx="4.4"/></clipPath></defs>
+    <rect x="48.3" width="23.7" height="13.6" rx="4.4" opacity="0.45"/>
+    <rect x="48.3" width="${(23.7 * level) / 100}" height="13.6" clip-path="url(#battery)"/>
+    <path d="M73.2 4.6c1.6.4 2.6 1.3 2.6 2.2s-1 1.8-2.6 2.2z" opacity="0.45"/>
+    <text x="60.2" y="10.9" text-anchor="middle" font-family="-apple-system, system-ui" font-size="11.6" font-weight="700" fill="#000">${level}</text>
+    ${handle ? '<rect x="9.3" y="18.2" width="53" height="2.4" rx="1.2" opacity="0.26"/>' : ''}
+  </svg>`;
+};
+
+// Notes search and folder menu
+export const ICON_CLOSE = `<svg width="17" height="17" viewBox="0 0 17 17" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+  <path d="M2 2l13 13M15 2 2 15"/>
+</svg>`;
+export const ICON_GALLERY = `<svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+  <rect x="1" y="1" width="8" height="8" rx="2"/><rect x="12" y="1" width="8" height="8" rx="2"/><rect x="1" y="12" width="8" height="8" rx="2"/><rect x="12" y="12" width="8" height="8" rx="2"/>
+</svg>`;
+export const ICON_SORT = `<svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M6 17V4M2.5 7.5 6 4l3.5 3.5M15 4v13M11.5 13.5 15 17l3.5-3.5"/>
+</svg>`;
+export const ICON_CALENDAR = `<svg width="21" height="21" viewBox="0 0 21 21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+  <rect x="2" y="3.5" width="17" height="15" rx="3.5"/><path d="M2 8.5h17M6.5 2v3M14.5 2v3"/>
 </svg>`;

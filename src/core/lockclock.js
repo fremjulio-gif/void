@@ -3,6 +3,8 @@
  * "15:30" occupies x 61→312 and a cap height of 72.5 pt, its top at y 126.
  * The stretch factors are derived from the device's own font, then applied to any time.
  */
+import { viewW } from './upright.js';
+
 const BASE_W = 375;
 const REF_TEXT = '15:30';
 const REF_W = 250.7;
@@ -15,7 +17,7 @@ const SOFT = 4;
 
 export function drawLockClock(canvas, text) {
   if (!canvas || document.hidden) return;
-  const vw = Math.min(window.innerWidth || BASE_W, 430);
+  const vw = Math.min(viewW() || BASE_W, 430);
   const dpr = Math.min(window.devicePixelRatio || 1, 3);
   const cacheKey = `${text}|${vw}|${dpr}`;
   if (canvas.dataset.clockKey === cacheKey) return;

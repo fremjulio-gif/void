@@ -3,6 +3,7 @@
  * the screen. A slide that starts there is reported so the app can follow it.
  */
 import { isMultiTouch } from './gesture.js';
+import { fingerY, viewH } from './upright.js';
 
 // Tall enough to be reached above the strip iOS keeps for its own gesture
 const ZONE = 76;
@@ -27,16 +28,16 @@ export function bindHomeBar(bar, { isAvailable, onMove, onEnd }) {
     bar.classList.remove('dragging');
     bar.style.transform = '';
   };
-  const inZone = (e) => e.clientY >= window.innerHeight - ZONE;
+  const inZone = (e) => fingerY(e) >= viewH() - ZONE;
 
   window.addEventListener(
     'pointerdown',
     (e) => {
       if (pointer !== null || isMultiTouch() || !inZone(e) || !isAvailable()) return;
       pointer = e.pointerId;
-      startY = e.clientY;
+      startY = fingerY(e);
       dy = 0;
-      samples = [{ y: e.clientY, t: performance.now() }];
+      samples = [{ y: startY, t: performance.now() }];
       show();
     },
     true
@@ -54,8 +55,8 @@ export function bindHomeBar(bar, { isAvailable, onMove, onEnd }) {
         return;
       }
       if (e.pointerId !== pointer || isMultiTouch()) return;
-      dy = Math.min(0, e.clientY - startY);
-      samples.push({ y: e.clientY, t: performance.now() });
+      dy = Math.min(0, fingerY(e) - startY);
+      samples.push({ y: fingerY(e), t: performance.now() });
       while (samples.length > 5) samples.shift();
       if (dy > -8) return;
       bar.classList.add('dragging');

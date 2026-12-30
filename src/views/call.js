@@ -1,17 +1,20 @@
 import {
   ICON_ALARM,
+  ICON_HOLD,
   ICON_KEYPAD,
   ICON_MESSAGE,
   ICON_MIC_MUTE,
+  ICON_MORE,
+  ICON_PERSON_ADD,
   ICON_PHONE_DOWN,
   ICON_PHONE_UP,
-  ICON_PLUS,
   ICON_SEARCH,
   ICON_SPEAKER,
-  ICON_VIDEO
+  ICON_VIDEO_UNKNOWN
 } from '../core/icons.js';
 import { projectMomentum, runSpring } from '../core/motion.js';
 import { escapeHTML } from './notes.js';
+import { fingerX } from '../core/upright.js';
 
 export function formatCallTimer(seconds) {
   const m = String(Math.floor(seconds / 60)).padStart(2, '0');
@@ -94,6 +97,16 @@ const CONTACTS = [
   ['Lucas', 'Moreau'], ['', 'Papa'], ['Julie', 'Petit'], ['Mathieu', 'Roux']
 ];
 
+// The "Plus" button of iOS: the entries named in Apple's guide
+function moreMenu() {
+  return `
+    <div class="call-more" id="callMore" hidden>
+      <button type="button" id="callAdd">${ICON_PERSON_ADD}<span>Ajouter des personnes</span></button>
+      <button type="button" id="callHold">${ICON_HOLD}<span>Assistance de mise en attente</span></button>
+    </div>
+  `;
+}
+
 function contactsSheet() {
   let letter = '';
   const rows = CONTACTS.map(([first, last]) => {
@@ -135,6 +148,25 @@ export function bindCallExtras(root, { onTone, onHangup }) {
     swap(grid, dial);
   });
   root.querySelector('#callDialHangup')?.addEventListener('click', onHangup);
+
+  const more = root.querySelector('#callMore');
+  const closeMore = () => {
+    if (!more || more.hidden) return;
+    more.hidden = true;
+  };
+  root.querySelector('#callMoreBtn')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    more.hidden = !more.hidden;
+    if (more.hidden) return;
+    more.animate(
+      [{ opacity: 0, transform: 'scale(0.4)' }, { opacity: 1, transform: 'scale(1)' }],
+      { duration: 260, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+    );
+  });
+  screen.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('#callMore, #callMoreBtn')) closeMore();
+  });
+  root.querySelector('#callHold')?.addEventListener('click', closeMore);
   dial.querySelectorAll('[data-tone]').forEach((key) =>
     key.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -145,6 +177,7 @@ export function bindCallExtras(root, { onTone, onHangup }) {
   );
 
   root.querySelector('#callAdd')?.addEventListener('click', () => {
+    closeMore();
     screen.insertAdjacentHTML('beforeend', contactsSheet());
     const sheet = screen.lastElementChild;
     sheet.animate([{ transform: 'translate3d(0, 100%, 0)' }, { transform: 'translate3d(0, 0, 0)' }], {
@@ -171,7 +204,7 @@ export function renderCallView({ statusBarHTML, settings, state }) {
   const incoming = state.callStatus === 'incoming';
 
   return `
-    <div class="call-screen">
+    <div class="call-screen ${incoming ? '' : 'is-active'}">
       ${statusBarHTML()}
       <div class="call-header">
         ${
@@ -186,13 +219,14 @@ export function renderCallView({ statusBarHTML, settings, state }) {
           ? incomingControls(settings.callAnswerStyle)
           : `<div class="call-active-bottom">
               <div class="call-grid">
-                ${gridItem('Audio', ICON_SPEAKER, { id: 'callSpeaker', extra: state.speakerOn ? 'active' : '' })}
-                ${gridItem('FaceTime', ICON_VIDEO, { off: true })}
-                ${gridItem('Muet', ICON_MIC_MUTE, { id: 'callMuteBtn', extra: state.callMuted ? 'active' : '' })}
-                ${gridItem('Ajouter', ICON_PLUS, { id: 'callAdd' })}
+                ${gridItem('Haut-parleur', ICON_SPEAKER, { id: 'callSpeaker', extra: state.speakerOn ? 'active' : '' })}
+                ${gridItem('FaceTime', ICON_VIDEO_UNKNOWN, { off: true })}
+                ${gridItem('Couper le son', ICON_MIC_MUTE, { id: 'callMuteBtn', extra: state.callMuted ? 'active' : '' })}
+                ${gridItem('Plus', ICON_MORE, { id: 'callMoreBtn' })}
                 ${gridItem('Raccrocher', ICON_PHONE_DOWN, { id: 'callHangup', extra: 'hangup' })}
                 ${gridItem('Clavier', ICON_KEYPAD, { id: 'callKeypad' })}
               </div>
+              ${moreMenu()}
               ${dialPad()}
             </div>`
       }
@@ -218,14 +252,14 @@ export function bindSlideToAnswer(slider, knob, label, onAnswer) {
   knob.addEventListener('pointerdown', (e) => {
     cancelSpring?.();
     dragging = true;
-    startX = e.clientX - x;
+    startX = fingerX(e) - x;
     samples.length = 0;
     knob.setPointerCapture(e.pointerId);
   });
   knob.addEventListener('pointermove', (e) => {
     if (!dragging) return;
-    set(e.clientX - startX);
-    samples.push({ x: e.clientX, t: performance.now() });
+    set(fingerX(e) - startX);
+    samples.push({ x: fingerX(e), t: performance.now() });
     while (samples.length > 5) samples.shift();
   });
   const end = () => {
