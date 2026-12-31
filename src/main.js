@@ -1217,6 +1217,8 @@ function preloadActiveAssets() {
     './home-icons.webp',
     './home-p2.webp',
     './home-p3.webp',
+    './home-lib.webp',
+    './home-lib-wall.jpg',
     ...(state.customHomeImage ? [state.customHomeImage] : []),
     `./cards/${setup.card.id}.webp`,
     `./cards/${setup.decoy.id}.webp`,

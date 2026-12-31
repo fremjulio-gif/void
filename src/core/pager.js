@@ -1,6 +1,7 @@
 /**
  * The home screen pages, swiped as on an iPhone: the page sticks to the finger,
- * resists past the first and the last one, then settles on a spring.
+ * resists past the first and the last one, then settles on a spring. The App Library
+ * comes after the last page and takes the place of the dock and the dots.
  */
 import { isMultiTouch } from './gesture.js';
 import { rubberband, runSpring } from './motion.js';
@@ -12,8 +13,11 @@ const FLICK = 320; // px per second: faster than this turns the page whatever th
 export function bindPager(screen, { page, onPage }) {
   const pager = screen.querySelector('.home-pager');
   if (!pager) return () => {};
+  const foot = screen.querySelector('.home-foot');
+  const libraryWall = screen.querySelector('.home-library-wall');
   const dots = [...screen.querySelectorAll('.home-dots i')];
-  const last = dots.length - 1;
+  const lastHome = dots.length - 1;
+  const last = pager.children.length - 1;
   const width = () => screen.clientWidth || 375;
   const clamp = (i) => Math.min(last, Math.max(0, i));
 
@@ -29,8 +33,11 @@ export function bindPager(screen, { page, onPage }) {
   const place = (value) => {
     x = value;
     pager.style.transform = `translate3d(${value}px, 0, 0)`;
-    const near = clamp(Math.round(-value / width()));
+    const near = Math.min(lastHome, clamp(Math.round(-value / width())));
     dots.forEach((dot, i) => dot.classList.toggle('on', i === near));
+    const past = Math.min(0, value + lastHome * width());
+    foot.style.transform = `translate3d(${past}px, 0, 0)`;
+    libraryWall.style.opacity = Math.min(1, -past / width());
   };
 
   const down = (e) => {

@@ -1,4 +1,4 @@
-const CACHE_KEY = 'void_nantes_weather_v1';
+const CACHE_KEY = 'void_nantes_weather_v2';
 const TTL_MS = 30 * 60 * 1000;
 
 export const DEFAULT_WEATHER = {
@@ -35,8 +35,25 @@ export function sunIsUp(date = new Date()) {
 /** After sunset there is no sun to show: same sky, told as iOS tells a night. */
 export function weatherView(w, now = new Date()) {
   const code = w.code ?? (w.label === 'Ensoleillé' ? 0 : undefined);
+  if (['rain', 'showers'].includes(w.icon) && !sunIsUp(now)) return { label: w.label, icon: 'rain-moon' };
   if (code > 2 || code === undefined || sunIsUp(now)) return { label: w.label, icon: w.icon };
   return code === 2 ? { label: 'Nuageux', icon: 'cloud-moon' } : { label: 'Dégagé', icon: 'moon' };
+}
+
+/** "Alerte orange pour vent et 1 de plus": what the widget shows instead of the sky. */
+export function alertText(alerts = [], now = new Date()) {
+  const active = alerts.filter((a) => new Date(a.until) > now);
+  if (!active.length) return '';
+  return active[0].text + (active.length > 1 ? ` et ${active.length - 1} de plus` : '');
+}
+
+async function fetchAlerts() {
+  try {
+    const res = await fetch('./api/alerte', { signal: AbortSignal.timeout(8000) });
+    return res.ok ? await res.json() : [];
+  } catch {
+    return []; // no network, or no server behind the page
+  }
 }
 
 function mapWmoCode(code) {
@@ -44,7 +61,8 @@ function mapWmoCode(code) {
   if (code === 1 || code === 2) return { label: 'Éclaircies', icon: 'partly' };
   if (code === 3) return { label: 'Nuageux', icon: 'cloud' };
   if (code === 45 || code === 48) return { label: 'Brouillard', icon: 'cloud' };
-  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return { label: 'Pluie', icon: 'rain' };
+  if (code >= 51 && code <= 67) return { label: 'Pluie', icon: 'rain' };
+  if (code >= 80 && code <= 82) return { label: 'Averses', icon: 'showers' };
   if (code >= 71 && code <= 77) return { label: 'Neige', icon: 'snow' };
   if (code >= 95) return { label: 'Orage', icon: 'storm' };
   return { label: 'Nuageux', icon: 'cloud' };
@@ -68,7 +86,7 @@ export async function refreshNantesWeather(onUpdate) {
   try {
     const url =
       `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min&timezone=Europe%2FParis&forecast_days=1`;
-    const res = await fetch(url);
+    const [res, alerts] = await Promise.all([fetch(url), fetchAlerts()]);
     if (!res.ok) return cached;
     const data = await res.json();
     const mapped = mapWmoCode(data.current?.weather_code);
@@ -80,6 +98,7 @@ export async function refreshNantesWeather(onUpdate) {
       label: mapped.label,
       icon: mapped.icon,
       code: data.current?.weather_code,
+      alerts,
       updatedAt: Date.now()
     };
     localStorage.setItem(CACHE_KEY, JSON.stringify(next));
@@ -92,7 +111,19 @@ export async function refreshNantesWeather(onUpdate) {
 
 const CLOUD = 'M7.2 16h11.6a4.4 4.4 0 0 0 .6-8.76A5.8 5.8 0 0 0 8.1 5.9 4.5 4.5 0 0 0 7.2 16z';
 
+// cloud.moon.rain, traced from the widget
+const SHOWERS_CLOUD = 'M205 562A95 95 0 0 1 180 377 157 157 0 0 1 480 315L488 318A122 122 0 0 1 488 562z';
+const SHOWERS_DROPS = 'M228 612l-35 65M305 684l-35 64M426 612l-35 65M504 684l-35 64';
+const MOON =
+  'M603 150A106 106 0 0 0 748 298Q766 296 763 320A149 149 0 0 1 645 431L638 430A152 152 0 0 0 500 289L473 250A149 149 0 0 1 590 138Q604 134 603 150z';
+const SUN =
+  '<circle cx="592" cy="284" r="82"/><path stroke="#fff" stroke-width="32" stroke-linecap="round" d="M592 164v-12M684 192l9-9M716 284h12M684 376l9 9M500 192l-9-9"/>';
+
 export function weatherGlyphSVG(icon) {
+  if (icon === 'showers' || icon === 'rain-moon') {
+    const night = icon === 'rain-moon';
+    return `<svg width="21.8" height="20.9" viewBox="110 136 655 627" style="margin:-1.9px 0 0 2.1px" fill="#fff">${night ? `<path d="${MOON}"/>` : SUN}<path d="${SHOWERS_CLOUD}"${night ? '' : ' stroke="#17101f" stroke-width="56" paint-order="stroke"'}/><path d="${SHOWERS_DROPS}" stroke="#fff" stroke-opacity="0.85" stroke-width="30" stroke-linecap="round"/></svg>`;
+  }
   if (icon === 'moon') {
     return `<svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M20.4 15.1A8.8 8.8 0 0 1 9.2 3.6a9 9 0 1 0 11.2 11.5z"/><path d="M15.6 2.4l.7 1.9 1.9.7-1.9.7-.7 1.9-.7-1.9-1.9-.7 1.9-.7zM20 8l.5 1.3 1.3.5-1.3.5-.5 1.3-.5-1.3-1.3-.5 1.3-.5z"/></svg>`;
   }

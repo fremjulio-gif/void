@@ -8,11 +8,13 @@ Elle n'apparaît que si on touche ou glisse le bas de l'écran (verrouillé, acc
 
 ## Les animations
 
-Ressorts au format d'Apple (`src/core/springs.js`) et mise en scène façon iOS 26 (`src/core/choreography.js`) : touches du pavé qui tombent rangée par rangée, icônes qui arrivent une à une après le code, boutons en verre qui gonflent sous le doigt. Tout est coupé si « Réduire les animations » est activé. Les calques de l'accueil (`home-wall.jpg`, `home-icons.webp`) et le fond dépoli (`wallpaper-glass.jpg`) sont tirés de `home.jpg` et `wallpaper.jpg` : à refaire si ces images changent.
+Ressorts au format d'Apple (`src/core/springs.js`) et mise en scène façon iOS 26 (`src/core/choreography.js`) : touches du pavé qui tombent rangée par rangée, icônes qui arrivent une à une après le code, boutons en verre qui gonflent sous le doigt. Tout est coupé si « Réduire les animations » est activé. Les calques de l'accueil (`home-*.webp`, `home-wall.jpg`, `home-lib-wall.jpg`) sont découpés dans quatre captures de l'iPhone, et le fond dépoli (`wallpaper-glass.jpg`) dans `wallpaper.jpg` : à refaire si ces images changent.
+
+Date et météo de l'accueil sont en direct. `api/alerte.js` (fonction Vercel) lit les vigilances de Météo-France pour la Loire-Atlantique via MeteoAlarm ; sans elle, le widget montre simplement le ciel.
 
 ## Les routines
 
-1. **Code (#9)** — Écran verrouillé avec son cadenas (il tremble au balayage, comme quand Face ID ne reconnaît pas), balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (`public/home.jpg` ou image importée) ou carte plein écran (« Photo »).
+1. **Code (#9)** — Écran verrouillé avec son cadenas (il tremble au balayage, comme quand Face ID ne reconnaît pas), balayage vers le pavé numérique (6 ou 4 chiffres), déverrouillage au 1er, 2e ou 3e essai, puis écran d'accueil (trois pages et la Bibliothèque d'apps, ou image importée) ou carte plein écran (« Photo »).
 2. **AirDrop (#8)** — Une tape sur la table fait apparaître la feuille AirDrop sur l'écran verrouillé (accéléromètre). Vignette floue, fichier ou image ; *Accepter* ouvre la carte.
 3. **Appel (#1)** — Appel entrant (glisser ou toucher pour répondre). Le bouton *Audio* lance l'annonce vocale de la carte, puis l'obturateur affiche la carte.
 4. **Notes (#2)** — Liste de notes et éditeur. Le nom de carte écrit dans la note est réécrit (ou barré) après une tape sur la table.

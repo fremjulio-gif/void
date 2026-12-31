@@ -1,4 +1,4 @@
-const CACHE_NAME = 'void-v28';
+const CACHE_NAME = 'void-v29';
 
 const CORE_ASSETS = [
   './',
@@ -9,6 +9,8 @@ const CORE_ASSETS = [
   './home-icons.webp',
   './home-p2.webp',
   './home-p3.webp',
+  './home-lib.webp',
+  './home-lib-wall.jpg',
   './wallpaper-glass.jpg',
   './icon-notes.png',
   './icon-void.png'
@@ -97,6 +99,8 @@ async function page(request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
-  if (new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  // The weather alerts are live: never a stored copy
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
   event.respondWith(request.mode === 'navigate' ? page(request) : cacheFirst(request));
 });

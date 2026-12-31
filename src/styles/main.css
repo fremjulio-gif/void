@@ -1442,7 +1442,19 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
 .home-layer-1 { background-image: url('/home-icons.webp'); clip-path: inset(0 0 17.3% 0); }
 .home-layer-2 { background-image: url('/home-p2.webp'); }
 .home-layer-3 { background-image: url('/home-p3.webp'); }
+.home-layer-library { background-image: url('/home-lib.webp'); }
 .home-layer-dock { background-image: url('/home-icons.webp'); clip-path: inset(86.2% 0 0 0); }
+
+/* The dock and the dots stay put from page to page, then leave with the last one */
+.home-foot,
+.home-library-wall {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.home-foot .home-tile { pointer-events: auto; }
+/* The App Library deepens the wallpaper as it comes in */
+.home-library-wall { background: url('/home-lib-wall.jpg') center / 100% 100% no-repeat; }
 
 .home-dots {
   position: absolute;
@@ -1466,14 +1478,19 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
 .home-tile,
 .home-notes-hotspot {
   position: absolute;
-  width: 20.2%;
-  height: 9.32%;
+  width: 20.1%;
+  height: 9.27%;
   padding: 0;
   border: none;
-  border-radius: 19px;
+  border-radius: 20px;
   background: transparent;
   z-index: 56;
   transition: background 220ms ease-out;
+}
+.home-tile.small {
+  width: 16.2%;
+  height: 7.48%;
+  border-radius: 16px;
 }
 .home-tile:active,
 .home-notes-hotspot:active {
@@ -1485,8 +1502,8 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
   background: transparent;
 }
 .home-notes-hotspot {
-  left: 75.8%;
-  top: 52.2%;
+  left: 75.84%;
+  top: 52.33%;
 }
 
 /* Live date and weather, written on the two widgets left blank in the screenshot */
@@ -1505,20 +1522,19 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
 }
 .home-cal-weekday {
   position: relative;
-  top: 1px;
+  top: 1.7px;
   font-size: 14.8px;
   font-weight: 600;
   color: rgb(147, 131, 157);
   line-height: 1.1;
 }
 .home-cal-num {
-  margin-left: -1.6px;
-  font-size: 46px;
-  font-weight: 300;
-  letter-spacing: -0.04em;
+  margin-left: -0.3px;
+  font-size: 46.4px;
+  font-weight: 350;
+  letter-spacing: -0.03em;
   line-height: 0.95;
   color: rgb(224, 209, 232);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Placed line by line on the widget of the screenshot: offsets are points from its corner */
@@ -1530,13 +1546,13 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
   height: 20.48%;
   pointer-events: none;
   z-index: 54;
-  font-variant-numeric: tabular-nums;
 }
 .hw-city,
 .hw-temp,
 .hw-icon,
 .hw-cond,
-.hw-hilo {
+.hw-hilo,
+.hw-alert {
   position: absolute;
   left: 18.4px;
   line-height: 1;
@@ -1546,27 +1562,38 @@ html.status-outside #app.is-notes .phone-shell::after { opacity: 0; }
   top: 16.9px;
   display: flex;
   align-items: center;
-  gap: 2.6px;
+  gap: 3.3px;
   font-size: 16.7px;
   font-weight: 600;
   color: rgb(210, 207, 214);
 }
+.hw-city svg { position: relative; top: 0.7px; }
 .hw-temp {
-  left: 14.4px;
-  top: 34.8px;
+  top: 35.5px;
   font-size: 44px;
   font-weight: 300;
-  letter-spacing: -0.055em;
 }
 .hw-icon { left: 17.3px; top: 96.7px; display: flex; }
 .hw-cond {
-  top: 115.1px;
+  top: 116.7px;
   padding-bottom: 2px;
   max-width: 142px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.hw-hilo { top: 135px; letter-spacing: -0.02em; }
+.hw-hilo { top: 135.3px; }
+.hw-alert {
+  top: 119.9px;
+  width: 129px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  font-size: 13.05px;
+  font-weight: 500;
+  line-height: 16px;
+}
 .hw-cond,
 .hw-hilo {
   font-size: 15px;
